@@ -11,7 +11,7 @@ export const ThreadOrigin = defineDoc<{thread:number;parent:number;at:number}>({
   kind:'pithreads.core.origin',version:1,scope:'conversation',history:'latest',fork:'initial',
   initial:()=>({thread:0,parent:0,at:0}),checkpointWhen:()=>true,
 });
-const ThreadTitle = defineDoc<{title:string}>({
+export const ThreadTitle = defineDoc<{title:string;task?:number;generated?:boolean}>({
   kind:'pithreads.core.title',version:1,scope:'conversation',history:'latest',fork:'initial',
   initial:()=>({title:''}),checkpointWhen:()=>true,
 });
@@ -22,7 +22,7 @@ async function origin(tx:Tx,main:ConversationId,c:ConversationRecord) {
   if (mark.thread===c.id && mark.parent===main && mark.at===c.parent.at) return c.parent.at;
 }
 
-async function requireThread(tx:Tx,main:ConversationKey,key:ConversationKey) {
+export async function requireThread(tx:Tx,main:ConversationKey,key:ConversationKey) {
   const id=conversationId(key);
   const c=Number.isSafeInteger(id) && conversationKey(id)===key ? await tx.conversation(id) : undefined;
   const at=c && await origin(tx,conversationId(main),c);
@@ -37,7 +37,7 @@ function clip(text:string,limit:number) {
 
 // undefined = not a message. An attachment-only input still counts. Match the
 // sessions reporter's final-answer test, but never include thinking in previews.
-function message(entry:EntryRecord):string|undefined {
+export function message(entry:EntryRecord):string|undefined {
   const m=entry.model?.[0];
   if (entry.kind===INPUT_ENTRY && m?.role==='user' && inputAuthor(entry)?.kind==='person') {
     if (typeof m.content==='string') return '';
@@ -92,10 +92,10 @@ export async function listThreads(open:OpenHarness,main:ConversationKey,ctx:Cont
         if (!at) continue;
         const {count,last,first,answeredAt}=await history(tx,c.id,at,cache);
         if (!last) continue;
-        const {title}=await tx.doc(ThreadTitle,c.id);
+        const {title,generated}=await tx.doc(ThreadTitle,c.id);
         const live=await tx.doc(LiveDoc,c.id);
         const busy=!!(live.run || live.compactions?.length || (await tx.doc(InboxDoc,c.id)).items.length);
-        items.push({conversation:conversationKey(c.id),parent:main,at,count,last,busy,answeredAt,
+        items.push({conversation:conversationKey(c.id),parent:main,at,count,last,busy,answeredAt,manual:!!title&&!generated,
           title:title || clip(first??'',72).trimEnd() || `Thread #${at}`});
       }
       cursor=page.next;
@@ -121,6 +121,8 @@ export async function renameThread(open:OpenHarness,main:ConversationKey,convers
   if (!text || text.length>120) throw invalid('args',t.length);
   await open.durable.commit(async tx=>{
     const {id}=await requireThread(tx,main,conversation);
-    (await tx.doc(ThreadTitle,id)).title=text;
+    const doc=await tx.doc(ThreadTitle,id);
+    doc.title=text;
+    doc.generated=false;
   },ctx);
 }

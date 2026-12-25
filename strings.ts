@@ -33,7 +33,19 @@ export const en = {
   "empty": "No replies yet. Start a thread from a message.",
   "noMessages": "No messages here yet.",
   "loading": "Loading…",
-  "refresh": "Refresh"
+  "refresh": "Refresh",
+  "settings": "Thread settings",
+  "autoTitles": "Automatic AI titles",
+  "autoNotice": "Automatic AI titles are enabled",
+  "autoDetail": "The session model names new threads. Additional charges may apply. You can turn this off anytime in thread settings.",
+  "disable": "Disable",
+  "gotIt": "Got it",
+  "options": "Thread options",
+  "generate": "Generate AI title",
+  "confirmTitle": "Send excerpts from the original message and first reply to the session model? Additional charges may apply.",
+  "confirm": "Confirm and generate",
+  "generating": "Generating…",
+  "failedTitle": "Could not generate a title. Rename it or try again."
 };
 
 export const ptBR: typeof en = {
@@ -71,7 +83,19 @@ export const ptBR: typeof en = {
   "empty": "Ainda não há respostas. Inicie uma thread a partir de uma mensagem.",
   "noMessages": "Nenhuma mensagem aqui ainda.",
   "loading": "Carregando…",
-  "refresh": "Atualizar"
+  "refresh": "Atualizar",
+  "settings": "Configurações de threads",
+  "autoTitles": "Títulos automáticos por IA",
+  "autoNotice": "Títulos automáticos por IA estão ativados",
+  "autoDetail": "O modelo da sessão dá nome às novas threads. Pode haver cobranças adicionais. Você pode desativar isso a qualquer momento nas configurações de threads.",
+  "disable": "Desativar",
+  "gotIt": "Entendi",
+  "options": "Opções da thread",
+  "generate": "Gerar título com IA",
+  "confirmTitle": "Enviar trechos da mensagem original e da primeira resposta ao modelo da sessão? Pode haver cobranças adicionais.",
+  "confirm": "Confirmar e gerar",
+  "generating": "Gerando…",
+  "failedTitle": "Não foi possível gerar um título. Renomeie ou tente novamente."
 };
 
 export const t = en;

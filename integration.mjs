@@ -26,7 +26,7 @@ try {
   await builtFacet('.','web',WEB_MODULES,ctx);
   console.log('OK: source preview, worker and web facets');
   const plugin=join(tmp,'source');
-  for(const name of ['sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
+  for(const name of ['titles.ts','sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
     cpSync(name,join(plugin,name));
   }
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
@@ -36,13 +36,16 @@ try {
   const {threadFor}=await import(plugin+'/fork.ts');
   const {listThreads,renameThread,sources}=await import(plugin+'/index-worker.ts');
   const {syncIdle}=await import(plugin+'/sync.ts');
+  const {titleExtension,suggest}=await import(plugin+'/titles.ts');
+  const registry=createRegistry();
+  registry.install(titleExtension);
   const requests=[];
   const gate=Promise.withResolvers();
   const answer={role:'assistant',content:[{type:'thinking',thinking:'PRIVATE'},{type:'text',text:'Answer'}],timestamp:Date.now(),api:'fixture',provider:'local',model:'A',stopReason:'stop',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
   const models={getAuth:()=>null,getModel:(provider,id)=>({provider,id,api:'fixture',contextWindow:64000,maxTokens:4000,reasoning:true,cost:{input:0,output:0,cacheRead:0,cacheWrite:0},input:['text']}),streamSimple(model){requests.push([model.provider,model.id]);
     return {async *[Symbol.asyncIterator](){await gate.promise},result(){return {...answer,provider:model.provider,model:model.id,timestamp:Date.now()}}};
   }};
-  const boot=async()=>Harness.open(await openNodeSqliteStorage(tmp+'/index.db'),{models,registry:createRegistry()},ctx);
+  const boot=async()=>Harness.open(await openNodeSqliteStorage(tmp+'/index.db'),{models,registry},ctx);
   const open={durable:await boot()};
   try {
     const h=open.durable,main=await h.root(ctx,{agent:{model:{provider:'local',modelId:'A'}}});
@@ -65,7 +68,7 @@ try {
     await assert.rejects(rename('x'.repeat(121)));
     const busy=await thread.submit(draft('Hello\n world'),ctx);
     const last=await h.commit(tx=>tx.latestEntryId(id),ctx);
-    assert.deepEqual(await list(),[{conversation:key,parent,at,title:'Hello world',count:1,busy:true,answeredAt:0,last}]);
+    assert.deepEqual(await list(),[{conversation:key,parent,at,manual:false,title:'Hello world',count:1,busy:true,answeredAt:0,last}]);
     const sync=target=>h.commit(tx=>syncIdle(tx,main.id,target),ctx);
     const next={model:{provider:'other',modelId:'B'},thinkingLevel:'high'};
     await main.configure(next,ctx);
@@ -90,7 +93,34 @@ try {
     const [updated]=await list();
     assert.equal(updated.count,6);
     console.log('OK: no implicit sync, busy deferred, unrelated fork excluded, idle sync, next model request');
+    const titles=[];
+    const ask=(auto=true)=>suggest(open,parent,key,auto,ctx);
+    let response=()=>{throw Error('offline')};
+    models.completeSimple=async(model,input,options)=>{
+      titles.push({model,input,options});
+      return response();
+    };
+    assert.equal(await ask(),false);
+    assert.equal(await ask(),false);
+    assert.equal(titles.length,1);
+    assert.equal(titles[0].model.id,'B');
+    assert.deepEqual(JSON.parse(titles[0].input.messages[0].content),{root:'Root',first:'Hello world'});
+    assert.equal(titles[0].options.maxRetries,0);
+    assert.equal((await list())[0].title,'Hello world');
+    response=()=>({...answer,content:[{type:'text',text:'“Generated title”'}]});
+    assert.equal(await ask(false),true);
+    assert.equal((await list())[0].title,'Generated title');
+    const started=Promise.withResolvers(),pending=Promise.withResolvers();
+    response=()=>{started.resolve();return pending.promise};
+    const slow=ask(false);
+    await started.promise;
     await rename('  New\n title ');
+    pending.resolve({...answer,content:[{type:'text',text:'Late title'}]});
+    assert.equal(await slow,false);
+    assert.equal(await ask(false),false);
+    assert.equal(titles.length,3);
+    assert.equal((await list())[0].title,'New title');
+    console.log('OK: bounded title input, no automatic retry, explicit generation and manual rename wins');
     const second=await branch(await h.commit(tx=>tx.latestEntryId(main.id),ctx));
     const other=await h.conversation(second,ctx);
     await (await other.submit(draft('x'.repeat(400)),ctx)).wait(ctx);
@@ -117,7 +147,7 @@ try {
     assert.deepEqual(rows,cached);
     assert.equal(rows.length,2);
     assert.equal(rows[0].count,103);assert.equal(rows[0].title,'x'.repeat(72));
-    assert.deepEqual(rows[1],{...updated,title:'New title'});
+    assert.deepEqual(rows[1],{...updated,title:'New title',manual:true});
     const restored=await open.durable.conversation(id,ctx);
     assert.deepEqual((await restored.agent(ctx)).model,next.model);
     assert.equal((await restored.agent(ctx)).thinkingLevel,'high');

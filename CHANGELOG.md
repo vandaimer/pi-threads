@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0]
+
+- Enable automatic AI titles for new threads by default with a one-time notice and an immediate opt-out.
+- Add a browser-local setting and an explicit title request under thread options.
+- Preserve manual names, skip automatic retries and keep title generation out of conversation history.
+
 ## [0.7.0]
 
 - Reply directly to a human message or final answer. Reopen threads from inline counts.

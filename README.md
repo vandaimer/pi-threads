@@ -20,7 +20,7 @@ No separate application, launcher or API key is required. Only install code you 
 
 Alternatively, open **Threads** from the main composer or the side area's **+** menu, select **New thread**, and choose the source. This path also works if a layout lacks inline controls.
 
-Threads appear in the list after the first reply. The first message supplies a provisional title. **Rename** changes it for the session. **View original** jumps to the source message.
+Threads appear in the list after the first reply. The first message supplies a provisional title. **••• → Rename** changes it for the session. **View original** jumps to the source message.
 
 The panel shows activity and reply counts, excluding the source and tool calls. The list refreshes periodically. An unread answer is marked read when Pi Roam reports it visible. You can also choose **Mark as read**.
 
@@ -32,7 +32,15 @@ Choose the provider, model and thinking level in the main conversation. For peop
 
 English is the default. Choose **Português (BR)** in the panel to switch languages immediately. The selection, read markers and hints about which sessions have threads are stored in the browser per person. This does not change Pi Roam's own language or translate messages.
 
-Threads use the existing session and its permissions. They are not private from other session participants. Tool actions can affect the same files as the main conversation. Ordinary provider charges apply to replies. Pi Threads does not make additional model calls to generate titles.
+Threads use the existing session and its permissions. They are not private from other session participants. Tool actions can affect the same files as the main conversation. Ordinary provider charges apply to replies.
+
+### AI titles
+
+**Automatic titles are on by default for people with Configure access. This can incur additional charges.** Choose **Disable** on the first new thread before sending, or turn off **⚙ → Automatic AI titles**. The notice and preference are per person in this browser.
+
+The first send in a new thread can trigger one extra request to the session model. It includes up to 240 characters each from the source and first human reply, not the full history. The model is asked for a short title in the language of that reply. The request uses no tools and adds no chat messages. Failures leave the provisional title in place without automatic retries.
+
+Even when automatic titles are off, choose **••• → Generate AI title** and confirm to make a separate request. Manually renamed threads are protected from generation.
 
 ## Compatibility
 

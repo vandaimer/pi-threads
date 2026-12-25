@@ -2,14 +2,15 @@ import {t} from './strings.ts';
 import {defineFacet,until,invalid,type Context} from '@earendil-works/pi-roam/v1';
 import {conversationId,conversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {admitBySessionAccess} from '@earendil-works/pi-roam/v1/worker';
-import {SessionHarness,SessionSettings} from '@earendil-works/pi-roam/v1/worker/harness';
+import {HarnessPlugins,SessionHarness,SessionSettings} from '@earendil-works/pi-roam/v1/worker/harness';
 import {Threads} from './contract.ts';
 import {syncIdle} from './sync.ts';
 import {threadFor} from './fork.ts';
-import {listThreads,renameThread,sources} from './index-worker.ts';
+import {listThreads,renameThread,sources,ThreadOrigin} from './index-worker.ts';
+import {titleExtension,suggest} from './titles.ts';
 
-
-export default defineFacet(host=>{
+export default defineFacet((host,facet)=>{
+  facet.contribute(HarnessPlugins,[titleExtension]);
   host.serve(Threads,(_params,principal,_admitted,self)=>{
     const harness=self.registry(SessionHarness), settings=self.registry(SessionSettings);
     async function resolve(ctx:Context){
@@ -30,10 +31,21 @@ export default defineFacet(host=>{
         await open.ready(ctx);
         const {open:active,main}=await resolve(ctx);
         if(open!==active||parent!==main||open.closing)throw invalid('args',t.main);
-        const result=await open.durable.commit(tx=>syncIdle(tx,conversationId(main),conversationId(conversation)),ctx);
+        const {result,first}=await open.durable.commit(async tx=>{
+          const id=conversationId(conversation);
+          if(!Number.isSafeInteger(id)||!await tx.conversation(id))throw invalid('args',t.missing);
+          const marker=await tx.doc(ThreadOrigin,id);
+          const first=(await tx.latestEntryId(id)??0)<=marker.at;
+          return {first,result:await syncIdle(tx,conversationId(main),id)};
+        },ctx);
         if(result==='unrelated')throw invalid('args',t.missing);
         if(result==='unavailable')throw invalid('args',t.noModel);
-        // Running and queued requests keep their current model. Try again on the next send.
+        return first&&result!=='busy';
+      },
+      async suggest({conversation,automatic},ctx){
+        const {open,main}=await resolve(ctx);
+        await open.ready(ctx);
+        return suggest(open,main,conversation,automatic,ctx);
       },
       async list(_,ctx){
         const {open,main}=await resolve(ctx);

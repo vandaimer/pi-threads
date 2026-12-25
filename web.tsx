@@ -13,6 +13,7 @@ import {useThreads} from './catalog.tsx';
 import {type en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
 import {Inline,Rail,useSelection,useLanguage} from './inline.tsx';
+import {useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
 import styles from './threads.module.css';
 
 const messages=threadsPlugin.messages({en:{title:'Threads'}});
@@ -44,6 +45,9 @@ function Panel({session}:SidePartProps<undefined>){
 
 function Browser({session,main,person}:Props){
   const [t,setLanguage]=useLanguage(person);
+  const automatic=useAutoTitles(person);
+  const [settings,setSettings]=useState(false);
+  const [notice,setNotice]=useState(false);
   const [selected,select]=useState<Address>();
   const [picking,setPicking]=useState(false);
   const requested=useSelection(session,person);
@@ -75,6 +79,17 @@ function Browser({session,main,person}:Props){
     if(result.kind==='done')open({conversation:result.value,at});
   }
   const item=catalog.items.find(i=>i.conversation===selected?.conversation);
+  const configure=can?.configure;
+  const suggest=useAction(configure);
+  useEffect(()=>{
+    if(selected&&configure&&automatic&&!item&&!catalog.loading&&!catalog.error&&claimNotice(person))setNotice(true);
+  },[selected,configure,automatic,item,catalog.loading,catalog.error,person]);
+  async function generate(){
+    if(!selected||!configure)return false;
+    const result=await suggest.run(ctx=>configure.suggest({conversation:selected.conversation,automatic:false},ctx));
+    catalog.refresh();
+    return result.kind==='done'&&result.value;
+  }
   const error=catalog.error || (picking && (load.error||branch.error));
   return <div className={styles.pane} lang={t===ptBR?'pt-BR':'en'}>
     <div className={styles.bar}>
@@ -83,10 +98,25 @@ function Browser({session,main,person}:Props){
       }}>← {t.back}</button> :
         send&&<button className={styles.primary} onClick={()=>{setBefore(0);setPicking(true)}}>+ {t.newThread}</button>}
       {!selected&&<button onClick={()=>{catalog.refresh();setBefore(0);reload(n=>n+1)}}>{t.refresh}</button>}
+      {configure&&<button type="button" aria-label={t.settings} title={t.settings} aria-expanded={settings}
+        onClick={()=>setSettings(v=>!v)}>⚙</button>}
       <select aria-label={t.language} value={t===ptBR?'pt-BR':'en'} onChange={event=>setLanguage(event.target.value)}>
         <option value="en">English</option><option value="pt-BR">Português (BR)</option>
       </select>
     </div>
+    {configure&&settings&&<div className={styles.notice}>
+      <label><input type="checkbox" checked={automatic} onChange={event=>{
+        setAutoTitles(person,event.currentTarget.checked);setNotice(false);
+      }}/> {t.autoTitles}</label>
+      <span>{t.autoDetail}</span>
+    </div>}
+    {configure&&automatic&&notice&&selected&&!settings&&<div className={styles.notice} role="status">
+      <strong>{t.autoNotice}</strong><span>{t.autoDetail}</span>
+      <div className={styles.bar}>
+        <button onClick={()=>{setAutoTitles(person,false);setNotice(false)}}>{t.disable}</button>
+        <button className={styles.primary} onClick={()=>setNotice(false)}>{t.gotIt}</button>
+      </div>
+    </div>}
     {error&&<div role="alert">{error}</div>}
     {selected&&read ? <>
       <div className={styles.bar}>
@@ -95,8 +125,8 @@ function Browser({session,main,person}:Props){
         </TranscriptEntryLink>
         {item&&catalog.unread(item)&&<button onClick={()=>catalog.markRead(item)}>{t.read}</button>}
       </div>
-      {item&&<Title key={item.conversation} item={item} t={t} rename={catalog.rename}/>}
-      <Conversation key={selected.conversation} session={session} conversation={selected.conversation} main={main} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
+      {item&&<Title key={item.conversation} item={item} t={t} generate={configure&&!item.manual?generate:undefined} rename={catalog.rename}/>}
+      <Conversation key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
     </> : <div className={styles.list}>
       {picking ? <>
         <p>{t.pick}</p>
@@ -123,13 +153,32 @@ function Browser({session,main,person}:Props){
   </div>;
 }
 
-function Title({item,t,rename}:{item:ThreadInfo;t:typeof en;rename:ReturnType<typeof useThreads>['rename']}){
+function Title({item,t,rename,generate}:{
+  item:ThreadInfo;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];generate:(()=>Promise<boolean>)|undefined;
+}){
   const [draft,setDraft]=useState<string>();
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState(false);
-  if(draft===undefined||!rename)return <div className={styles.bar}>
+  const [menu,setMenu]=useState<'closed'|'open'|'confirm'>('closed');
+  if(draft===undefined||!rename)return <div className={styles.bar}
+    onKeyDown={e=>{if(e.key==='Escape'&&!saving){setMenu('closed');e.stopPropagation()}}}>
     <strong dir="auto">{item.title}</strong>
-    {rename&&<button onClick={()=>{setDraft(item.title);setError(false)}}>{t.rename}</button>}
+    {(rename||generate)&&<button type="button" aria-label={t.options} aria-expanded={menu!=='closed'}
+      disabled={saving} onClick={()=>{setError(false);setMenu(menu==='closed'?'open':'closed')}}>•••</button>}
+    {menu==='open'&&<>
+      {rename&&<button onClick={()=>{setDraft(item.title);setMenu('closed');setError(false)}}>{t.rename}</button>}
+      {generate&&<button onClick={()=>setMenu('confirm')}>{t.generate}</button>}
+    </>}
+    {menu==='confirm'&&generate&&<>
+      <span>{t.confirmTitle}</span>
+      <button disabled={saving} onClick={async()=>{
+        setSaving(true);setError(false);
+        try{if(await generate())setMenu('closed');else setError(true)}
+        catch{setError(true)}finally{setSaving(false)}
+      }}>{saving?t.generating:t.confirm}</button>
+      <button disabled={saving} onClick={()=>setMenu('closed')}>{t.cancel}</button>
+      {error&&<span role="alert">{t.failedTitle}</span>}
+    </>}
   </div>;
   return <form className={styles.bar} onSubmit={async event=>{
     event.preventDefault();
@@ -145,8 +194,8 @@ function Title({item,t,rename}:{item:ThreadInfo;t:typeof en;rename:ReturnType<ty
   </form>;
 }
 
-function Conversation({session,conversation,main,item,refresh,markRead}:SessionPartProps & {
-  main:ConversationKey;refresh:()=>void;item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
+function Conversation({session,conversation,main,person,item,refresh,markRead}:SessionPartProps & {
+  main:ConversationKey;person:string;refresh:()=>void;item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
 }){
   const [shown,setShown]=useState(0);
   useEffect(()=>{
@@ -160,7 +209,8 @@ function Conversation({session,conversation,main,item,refresh,markRead}:SessionP
   const sender=can?.send;
   const view=feed.kind==='ready'?feed.held.data.view as {docs?:{'pi.live'?:{run?:unknown}}}|null:null;
   const busy=view?.docs?.['pi.live']?.run!==undefined;
-  const sync=threads.kind==='ready'?threads.held.can.configure?.sync:undefined;
+  const configure=threads.kind==='ready'?threads.held.can.configure:undefined;
+  const title=useAction(configure);
   const writes=sender!==undefined&&threads.kind==='ready'&&!!threads.held.can.send;
   const stop=busy?can?.stop?.abort:undefined;
   useEffect(()=>{if(!busy)refresh()},[busy,refresh]);
@@ -173,10 +223,15 @@ function Conversation({session,conversation,main,item,refresh,markRead}:SessionP
       stop={stop?(ctx=>stop({},ctx)):undefined}
       send={async(parts,{whenBusy},ctx)=>{
         const requestId=uuidv7();
-        if(sync)await sync({parent:main,conversation},ctx);
+        const first=configure&&await configure.sync({parent:main,conversation},ctx);
         ctx.abortSignal?.throwIfAborted();
         const result=await sender.submit({parts:[...parts],whenBusy,to:'agent',requestId},ctx);
         refresh();
+        // Keep the paid follow-up separate: a title failure must never reject a sent message.
+        if(first&&configure&&enabled(person)){
+          void title.run(taskCtx=>configure.suggest({conversation,automatic:true},taskCtx))
+            .then(refresh,()=>{});
+        }
         return result;
       }}/></TranscriptDock>}
   </div></AttachDrop>;

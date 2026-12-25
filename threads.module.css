@@ -26,3 +26,6 @@
 .inline:disabled { opacity:.65; cursor:progress; }
 .tree button + button { border-inline-start:1px solid color-mix(in srgb,currentColor 16%,transparent); margin-inline-start:12px; }
 .tree button:focus-visible,.inline:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
+.notice { margin-inline:10px; padding:10px 12px; border-radius:10px; font-size:13px; line-height:1.45; display:grid; gap:5px; background:color-mix(in srgb,var(--semantic-color-text-link,currentColor) 8%,transparent); }
+.notice label { display:flex; align-items:center; gap:6px; font-weight:600; }
+.notice .bar { padding:2px 0 0; justify-content:flex-end; }
