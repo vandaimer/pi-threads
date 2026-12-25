@@ -15,3 +15,9 @@
 .list .row { display:flex; flex-direction:column; gap:5px; width:100%; text-align:start; overflow-wrap:anywhere; padding:12px; margin-bottom:7px; }
 .row small { opacity:.84; }
 .bar .primary, .bar a, .row strong { color:var(--semantic-color-text-link,currentColor); font-weight:600; }
+.inline,.tree button { font:inherit; font-size:12px; color:inherit; background:none; border:0; cursor:pointer; padding:4px 8px; text-align:start; }
+.tree { display:grid; padding-inline-start:18px; min-width:0; }
+.tree button { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.tree button + button { padding-inline-start:18px; }
+.inline[data-populated=true],.tree strong { color:var(--semantic-color-text-link,currentColor); font-weight:600; }
+.inline:hover,.tree button:hover { text-decoration:underline; }

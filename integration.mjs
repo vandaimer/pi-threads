@@ -26,7 +26,7 @@ try {
   await builtFacet('.','web',WEB_MODULES,ctx);
   console.log('OK: source preview, worker and web facets');
   const plugin=join(tmp,'source');
-  for(const name of ['fork.ts','index-worker.ts','strings.ts','package.json']){
+  for(const name of ['sync-probe.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
     cpSync(name,join(plugin,name));
   }
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
@@ -35,10 +35,12 @@ try {
   const {inputDraft}=await import(root+'/dist/plugins/harness/contract.js');
   const {threadFor}=await import(plugin+'/fork.ts');
   const {listThreads,renameThread,sources}=await import(plugin+'/index-worker.ts');
+  const {syncIdle}=await import(plugin+'/sync-probe.ts');
+  const requests=[];
   const gate=Promise.withResolvers();
-  const answer={role:'assistant',content:[{type:'thinking',thinking:'PRIVATE'},{type:'text',text:'Answer'}],timestamp:Date.now(),api:'fixture',provider:'local',model:'A',stopReason:'stop',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,total:0}}};
-  const models={getAuth:()=>null,getModel:(provider,id)=>({provider,id,api:'fixture',contextWindow:64000,maxTokens:4000,input:['text']}),streamSimple(){
-    return {async *[Symbol.asyncIterator](){await gate.promise},result(){return answer}};
+  const answer={role:'assistant',content:[{type:'thinking',thinking:'PRIVATE'},{type:'text',text:'Answer'}],timestamp:Date.now(),api:'fixture',provider:'local',model:'A',stopReason:'stop',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
+  const models={getAuth:()=>null,getModel:(provider,id)=>({provider,id,api:'fixture',contextWindow:64000,maxTokens:4000,reasoning:true,cost:{input:0,output:0,cacheRead:0,cacheWrite:0},input:['text']}),streamSimple(model){requests.push([model.provider,model.id]);
+    return {async *[Symbol.asyncIterator](){await gate.promise},result(){return {...answer,provider:model.provider,model:model.id,timestamp:Date.now()}}};
   }};
   const boot=async()=>Harness.open(await openNodeSqliteStorage(tmp+'/index.db'),{models,registry:createRegistry()},ctx);
   const open={durable:await boot()};
@@ -64,9 +66,30 @@ try {
     const busy=await thread.submit(draft('Hello\n world'),ctx);
     const last=await h.commit(tx=>tx.latestEntryId(id),ctx);
     assert.deepEqual(await list(),[{conversation:key,parent,at,title:'Hello world',count:1,busy:true,answeredAt:0,last}]);
-    gate.resolve();await Promise.all([run.wait(ctx),busy.wait(ctx)]);
+    const sync=target=>h.commit(tx=>syncIdle(tx,main.id,target),ctx);
+    const next={model:{provider:'other',modelId:'B'},thinkingLevel:'high'};
+    await main.configure(next,ctx);
+    assert.equal(await sync(id),'busy');
+    assert.equal((await thread.agent(ctx)).model.modelId,'A');
+    const queued=await thread.submit({...draft('Queued'),whenBusy:'followUp'},ctx);
+    assert.equal(await sync(id),'busy');
+    gate.resolve();
+    for(const result of await Promise.all([run.wait(ctx),busy.wait(ctx),queued.wait(ctx)]))assert.equal(result.status,'done');
+    assert.deepEqual(requests.at(-1),['local','A']);
     const [item]=await list();
-    assert.equal(item.answeredAt,answer.timestamp);assert.equal(item.count,2);assert.equal(item.busy,false);
+    assert.ok(item.answeredAt>=answer.timestamp);assert.equal(item.count,4);assert.equal(item.busy,false);
+    assert.equal((await thread.agent(ctx)).model.modelId,'A');
+    assert.equal(await sync(generic.id),'unrelated');
+    assert.equal(await sync(main.id),'unrelated');
+    assert.equal(await sync(id),'updated');
+    assert.equal(await sync(id),'unchanged');
+    assert.equal((await thread.agent(ctx)).thinkingLevel,'high');
+    const probe=await thread.submit(draft('Probe'),ctx);
+    assert.equal((await probe.wait(ctx)).status,'done');
+    assert.deepEqual(requests.at(-1),['other','B']);
+    const [updated]=await list();
+    assert.equal(updated.count,6);
+    console.log('OK: no implicit sync, busy deferred, unrelated fork excluded, idle sync, next model request');
     await rename('  New\n title ');
     const second=await branch(await h.commit(tx=>tx.latestEntryId(main.id),ctx));
     const other=await h.conversation(second,ctx);
@@ -94,7 +117,17 @@ try {
     assert.deepEqual(rows,cached);
     assert.equal(rows.length,2);
     assert.equal(rows[0].count,103);assert.equal(rows[0].title,'x'.repeat(72));
-    assert.deepEqual(rows[1],{...item,title:'New title'});
+    assert.deepEqual(rows[1],{...updated,title:'New title'});
+    const restored=await open.durable.conversation(id,ctx);
+    assert.deepEqual((await restored.agent(ctx)).model,next.model);
+    assert.equal((await restored.agent(ctx)).thinkingLevel,'high');
+    console.log('OK: synchronized model and thinking persisted across SQLite reopen');
+    const original=await open.durable.conversation(main.id,ctx);
+    await original.configure({model:{provider:'local',modelId:'A'},thinkingLevel:null},ctx);
+    assert.equal(await open.durable.commit(tx=>syncIdle(tx,main.id,id),ctx),'updated');
+    assert.equal((await restored.agent(ctx)).thinkingLevel,(await original.agent(ctx)).thinkingLevel);
+    assert.equal((await restored.agent(ctx)).model.modelId,'A');
+    console.log('OK: queued work retained old model; idle sync returned to A and cleared thinking');
     console.log('OK: index, pagination, busy status, ordering, fork and inheritance exclusions, clean excerpts, titles and SQLite reopen.');
   } finally {gate.resolve();await open.durable.close(ctx)}
 } finally {rmSync(tmp,{recursive:true,force:true})}

@@ -10,6 +10,8 @@ import {threadsPlugin} from './plugin.ts';
 import {Threads,type Source,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
 import {en,ptBR} from './strings.ts';
+import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
+import {Inline,Rail,useSelection} from './inline.tsx';
 import styles from './threads.module.css';
 
 const messages=threadsPlugin.messages({en:{title:'Threads'}});
@@ -18,10 +20,10 @@ const none=[] as const;
 type Address=Pick<ThreadInfo,'conversation'|'at'>;
 type Props={session:SessionId;main:ConversationKey;storage:string};
 
-function Header({}:SessionPartProps){
+function Header(props:SessionPartProps){
   const side=useSessionSide();
   if(!side)return null;
-  return <button type="button" className={styles.trigger} onClick={()=>side.open(pane)}>Threads</button>;
+  return <><Inline {...props} show={()=>side.open(pane)}/><button type="button" className={styles.trigger} onClick={()=>side.open(pane)}>Threads</button></>;
 }
 
 function Panel({session}:SidePartProps<undefined>){
@@ -39,6 +41,8 @@ function Browser({session,main,storage}:Props){
   const t=pt?ptBR:en;
   const [selected,select]=useState<Address>();
   const [picking,setPicking]=useState(false);
+  const requested=useSelection(session,storage.slice('pithreads.core.language:'.length));
+  useEffect(()=>{if(requested){select(requested);setPicking(false)}},[requested]);
   const [before,setBefore]=useState(0);
   const [page,setPage]=useState<{items:readonly Source[];next:number}>();
   const [tick,reload]=useState(0);
@@ -157,6 +161,7 @@ function Conversation({session,conversation,item,markRead}:SessionPartProps & {
 
 export default defineFacet((_host,self)=>{
   self.contribute(Translations,messages.translations);
+  self.contribute(CodingRailSections,[{slot:'header',order:75,part:'pithreads.core.tree',component:Rail}]);
   self.contribute(SessionParts,[
     {slot:'header',part:'pithreads.core.open',component:Header},
     sidePart({token:pane,title:messages.message('title'),icon:ChatBubbleIcon,component:Panel}),

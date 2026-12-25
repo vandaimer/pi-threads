@@ -1,4 +1,5 @@
 export const en = {
+  "respond": "Reply in thread",
   "reply": "reply",
   "replies": "replies",
   "busy": " · In progress",
@@ -35,6 +36,7 @@ export const en = {
 };
 
 export const ptBR: typeof en = {
+  "respond": "Responder em thread",
   "reply": "resposta",
   "replies": "respostas",
   "busy": " · Em andamento",
