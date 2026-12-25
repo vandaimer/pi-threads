@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {en,ptBR} from './strings.ts';
+const read = path => JSON.parse(readFileSync(path,'utf8'));
+const pkg = read('package.json');
+const manifest = read('plugin.json');
+assert.equal(pkg.version,manifest.version);
+assert.equal(pkg.license,'MIT');
+assert.equal(manifest.default,'on');
+assert.deepEqual(Object.keys(en).sort(),Object.keys(ptBR).sort());
+for(const labels of [en,ptBR])for(const value of Object.values(labels))assert.ok(value.trim());
+assert.ok(readFileSync('plugin.ts','utf8').includes(JSON.stringify(manifest.name)));
+console.log('OK: metadata and translations');

@@ -1,0 +1,126 @@
+import {t} from './strings.ts';
+import type {ConversationId,ConversationRecord,Cursor,EntryId,EntryRecord,Tx} from '@earendil-works/pi-durable';
+import {type Context,invalid} from '@earendil-works/pi-roam/v1';
+import {type ConversationKey,conversationId,conversationKey,INPUT_ENTRY,inputAuthor,saidParts} from '@earendil-works/pi-roam/v1/harness';
+import {defineDoc,InboxDoc,LiveDoc} from '@earendil-works/pi-roam/v1/worker';
+import type {OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
+import type {ThreadInfo} from './contract.ts';
+
+// Never adopt other forks, even at the same entry.
+export const ThreadOrigin = defineDoc<{thread:number;parent:number;at:number}>({
+  kind:'pithreads.core.origin',version:1,scope:'conversation',history:'latest',fork:'initial',
+  initial:()=>({thread:0,parent:0,at:0}),checkpointWhen:()=>true,
+});
+const ThreadTitle = defineDoc<{title:string}>({
+  kind:'pithreads.core.title',version:1,scope:'conversation',history:'latest',fork:'initial',
+  initial:()=>({title:''}),checkpointWhen:()=>true,
+});
+
+async function origin(tx:Tx,main:ConversationId,c:ConversationRecord) {
+  if (c.owner || c.parent?.conversationId!==main) return;
+  const mark=await tx.doc(ThreadOrigin,c.id);
+  if (mark.thread===c.id && mark.parent===main && mark.at===c.parent.at) return c.parent.at;
+}
+
+async function requireThread(tx:Tx,main:ConversationKey,key:ConversationKey) {
+  const id=conversationId(key);
+  const c=Number.isSafeInteger(id) && conversationKey(id)===key ? await tx.conversation(id) : undefined;
+  const at=c && await origin(tx,conversationId(main),c);
+  if (!at) throw invalid('args',t.missing);
+  return {id,at};
+}
+
+function clean(text:string) {return text.replace(/\s+/gu,' ').trim()}
+function clip(text:string,limit:number) {
+  return text.slice(0,limit).replace(/[\uD800-\uDBFF]$/u,'');
+}
+
+// undefined = not a message. An attachment-only input still counts. Match the
+// sessions reporter's final-answer test, but never include thinking in previews.
+function message(entry:EntryRecord):string|undefined {
+  const m=entry.model?.[0];
+  if (entry.kind===INPUT_ENTRY && m?.role==='user' && inputAuthor(entry)?.kind==='person') {
+    if (typeof m.content==='string') return '';
+    return clip(clean(saidParts(m.content,entry).map(p=>p.type==='text'?p.text:'').join(' ')),240);
+  }
+  if (entry.kind!=='pi.assistant' || m?.role!=='assistant' || m.content.some(p=>p.type==='toolCall')) return;
+  const text=clean(m.content.map(p=>p.type==='text'?p.text:'').join(' '));
+  if (text || m.content.some(p=>p.type==='thinking' && p.thinking.trim())) return clip(text,240);
+}
+
+// Entries are append-only. Cache the scanned tail separately from the last
+// counted message (tool steps advance only the former). Never cache live state.
+type Summary={tail:EntryId;last?:EntryId;first?:string;count:number;answeredAt:number};
+const summaries=new WeakMap<OpenHarness['durable'],Map<ConversationId,Summary>>();
+
+async function history(tx:Tx,id:ConversationId,at:EntryId,cache:Map<ConversationId,Summary>) {
+  const tail=await tx.latestEntryId(id)??at;
+  const previous=cache.get(id);
+  if (previous?.tail===tail) return previous;
+  const start=previous && previous.tail<=tail ? previous : {tail:at,count:0,answeredAt:0};
+  let {last,first,count,answeredAt}=start;
+  let cursor:Cursor|undefined;
+  do {
+    const page=await tx.scanEntries({conversationId:id,minEntryId:start.tail,order:'ascending'},100,cursor);
+    for (const e of page.items) {
+      if (e.id<=start.tail || e.conversationId!==id) continue;
+      const text=message(e);
+      if (text===undefined) continue;
+      count++;
+      last=e.id;
+      const model=e.model?.[0];
+      answeredAt=model?.role==='assistant' && Number.isSafeInteger(model.timestamp) && model.timestamp>0 ? model.timestamp : 0;
+      if (first===undefined && e.kind===INPUT_ENTRY) first=text;
+    }
+    cursor=page.next;
+  } while (cursor);
+  const summary={tail,count,last,first,answeredAt};
+  cache.set(id,summary);
+  return summary;
+}
+
+export async function listThreads(open:OpenHarness,main:ConversationKey,ctx:Context):Promise<ThreadInfo[]> {
+  return open.durable.commit(async tx=>{
+    let cache=summaries.get(open.durable);
+    if (!cache) summaries.set(open.durable,cache=new Map());
+    const items:ThreadInfo[]=[];
+    let cursor:Cursor|undefined;
+    do {
+      const page=await tx.scanConversations({},100,cursor);
+      for (const c of page.items) {
+        const at=await origin(tx,conversationId(main),c);
+        if (!at) continue;
+        const {count,last,first,answeredAt}=await history(tx,c.id,at,cache);
+        if (!last) continue;
+        const {title}=await tx.doc(ThreadTitle,c.id);
+        const live=await tx.doc(LiveDoc,c.id);
+        const busy=!!(live.run || live.compactions?.length || (await tx.doc(InboxDoc,c.id)).items.length);
+        items.push({conversation:conversationKey(c.id),parent:main,at,count,last,busy,answeredAt,
+          title:title || clip(first??'',72).trimEnd() || `Thread #${at}`});
+      }
+      cursor=page.next;
+    } while (cursor);
+    return items.sort((a,b)=>b.last-a.last);
+  },ctx);
+}
+
+export async function sources(open:OpenHarness,main:ConversationKey,before:number,ctx:Context) {
+  return open.durable.commit(async tx=>{
+    const page=await tx.scanEntries({conversationId:conversationId(main),order:'descending',
+      ...(before ? {maxEntryId:(before-1) as EntryId} : {})},60);
+    const items=page.items.flatMap(entry=>{
+      const text=message(entry);
+      return text===undefined ? [] : [{at:entry.id,assistant:entry.kind==='pi.assistant',text}];
+    });
+    return {items,next:page.next ? page.items.at(-1)?.id??0 : 0};
+  },ctx);
+}
+
+export async function renameThread(open:OpenHarness,main:ConversationKey,conversation:ConversationKey,title:string,ctx:Context) {
+  const text=clean(title);
+  if (!text || text.length>120) throw invalid('args',t.length);
+  await open.durable.commit(async tx=>{
+    const {id}=await requireThread(tx,main,conversation);
+    (await tx.doc(ThreadTitle,id)).title=text;
+  },ctx);
+}

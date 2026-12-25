@@ -1,0 +1,17 @@
+.pane { display:flex; flex:1; flex-direction:column; contain:size; min-inline-size:0; min-block-size:0; gap:8px; }
+.bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-inline:10px; overflow-wrap:anywhere; }
+.bar select { margin-inline-start:auto; }
+.bar input { min-width:0; flex:1; }
+.list { flex:1; overflow:auto; padding:0 10px 12px; }
+.bar button, .list button, .bar select, .bar input, .trigger {
+  font:inherit; font-size:13px; color:inherit; background:transparent;
+  padding:6px 9px; border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:8px;
+}
+.bar select { color-scheme:light dark; }
+.bar option { background:Canvas; color:CanvasText; }
+.bar button, .list button, .trigger { cursor:pointer; }
+.bar button:hover, .list button:hover, .trigger:hover { background:color-mix(in srgb,currentColor 8%,transparent); }
+.bar button:disabled, .list button:disabled { opacity:.55; cursor:default; }
+.list .row { display:flex; flex-direction:column; gap:5px; width:100%; text-align:start; overflow-wrap:anywhere; padding:12px; margin-bottom:7px; }
+.row small { opacity:.84; }
+.bar .primary, .bar a, .row strong { color:var(--semantic-color-text-link,currentColor); font-weight:600; }

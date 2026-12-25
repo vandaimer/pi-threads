@@ -1,0 +1,21 @@
+{
+  "name": "pi-threads",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "1.11.0"
+  },
+  "exports": {
+    "./contract": "./contract.ts"
+  },
+  "scripts": {
+    "check": "node check.mjs",
+    "test": "node check.mjs && node integration.mjs"
+  },
+  "description": "Branch a Pi Roam conversation from a message and follow replies in a side panel.",
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,27 @@
+import {ThreadOrigin} from './index-worker.ts';
+import {t} from './strings.ts';
+import type {Tx, ConversationId, EntryId, Cursor} from '@earendil-works/pi-durable';
+
+// Read and create in one serialized commit. Only direct, unowned forks of main.
+export async function threadFor(tx: Tx, main: ConversationId, at: EntryId) {
+  const page = await tx.scanEntries({conversationId:main,minEntryId:at,maxEntryId:at},1);
+  const root = page.items[0];
+  if (!root || !['pi.harness.input','pi.assistant'].includes(root.kind) ||
+      (root.kind==='pi.harness.input' && (root.data as {author?:{kind?:string}})?.author?.kind!=='person') ||
+      !['user','assistant'].includes(root.model?.[0]?.role ?? '') ||
+      (root.model?.[0]?.role === 'assistant' && root.model[0].content.some(p=>p.type==='toolCall')))
+    throw new Error(t.root);
+  let cursor: Cursor | undefined;
+  do {
+    const batch = await tx.scanConversations({},100,cursor);
+    for (const c of batch.items) {
+      if (c.owner || c.parent?.conversationId !== main || c.parent.at !== at) continue;
+      const origin = await tx.doc(ThreadOrigin,c.id);
+      if (origin.thread === c.id && origin.parent === main && origin.at === at) return c.id;
+    }
+    cursor = batch.next;
+  } while (cursor);
+  const child = await tx.forkConversation(main,at,{ownership:{kind:'ownerless'}});
+  Object.assign(await tx.doc(ThreadOrigin,child.id), {thread:child.id, parent:main, at});
+  return child.id;
+}
