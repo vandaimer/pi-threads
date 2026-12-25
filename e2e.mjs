@@ -1,0 +1,133 @@
+// Contributor test only. No account, external model, real workspace or host edits.
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const {chromium}=process.env.PLAYWRIGHT_ENTRY?await import(process.env.PLAYWRIGHT_ENTRY):await import('playwright');
+const cliPath=join(process.env.PI_ROAM_ROOT,'apps/roam/dist/pi-roam.js');
+const dir=fs.mkdtempSync(join(tmpdir(),'threads-e2e-'));
+const state=join(dir,'state'),plugin=join(dir,'pithreads');
+const env={HOME:dir,PATH:process.env.PATH,LANG:'en_US.UTF-8',npm_config_offline:'true'};
+function cli(...args){
+  const result=spawnSync(process.execPath,[cliPath,...args,'--dir',state],{
+    env,cwd:dir,encoding:'utf8',timeout:45000
+  });
+  // CLI output can contain an owner sign-in link.
+  if(result.status!==0)throw Error('Failed: '+args.slice(0,2).join(' '));
+  return result.stdout;
+}
+const calls=[];
+const provider=http.createServer(async(req,res)=>{
+  let body='';
+  for await(const part of req)body+=part;
+  const {model}=JSON.parse(body||'{}');
+  calls.push(model);
+  res.writeHead(200,{'Content-Type':'text/event-stream'});
+  const write=(delta,finish_reason=null)=>res.write('data: '+JSON.stringify({
+    id:'test'+calls.length,object:'chat.completion.chunk',created:Math.floor(Date.now()/1000),model,
+    choices:[{index:0,delta,finish_reason}]
+  })+'\n\n');
+  write({role:'assistant',content:'Synthetic reply '+calls.length});
+  write({},'stop');
+  res.end('data: [DONE]\n\n');
+});
+let browser,started=false,phase='setup';
+try{
+  fs.mkdirSync(plugin);
+  fs.mkdirSync(state);
+  for(const name of fs.readdirSync('.'))if(/\.(tsx?|css|json|md)$/.test(name))
+    fs.copyFileSync(name,join(plugin,name));
+  await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
+  fs.writeFileSync(join(state,'models.json'),JSON.stringify({providers:{fixture:{
+    api:'openai-completions',baseUrl:'http://127.0.0.1:'+provider.address().port+'/v1',
+    apiKey:'fixture',models:[{id:'sample-a'},{id:'sample-b'}]
+  }}}));
+  phase='start';
+  const output=cli('start');
+  started=true;
+  const link=output.match(/https?:\/\/[^\s]+/)?.[0];
+  assert.ok(link&&['127.0.0.1','localhost','[::1]'].includes(new URL(link).hostname));
+  phase='install';
+  cli('plugin','install',plugin,'--yes');
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true});
+  const page=await browser.newPage({viewport:{width:1600,height:940}});
+  page.setDefaultTimeout(15000);
+  const errors=[];
+  page.on('pageerror',()=>errors.push(phase));
+  const slot=kind=>page.locator('[data-pi-threads-slot="'+kind+'"] button');
+  const editors=page.locator('[contenteditable=true]');
+  const send=async(input,text)=>{
+    await input.pressSequentially(text);
+    await input.press('Enter');
+  };
+  const waitText=(locator,text)=>locator.filter({hasText:text}).waitFor();
+  phase='main conversation';
+  await page.goto(link);
+  await page.getByText('Coding',{exact:true}).first().click();
+  await send(editors.first(),'Example question');
+  await slot('answer').click();
+  phase='branch from answer';
+  await editors.nth(1).waitFor();
+  await send(editors.nth(1),'First branch');
+  await slot('answer').filter({hasText:'2 replies'}).waitFor();
+  phase='model switch';
+  await page.locator('button[aria-label="Model"]').first().click();
+  await page.getByText('Search models',{exact:false}).first().waitFor();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.locator('button[aria-label="Model"]').filter({hasText:'sample-b'}).waitFor();
+  await page.waitForTimeout(600);
+  await send(editors.nth(1),'Second message');
+  await slot('answer').filter({hasText:'4 replies'}).waitFor();
+  assert.deepEqual(calls,['sample-a','sample-a','sample-b']);
+  phase='language and human source';
+  await page.locator('select').last().selectOption('pt-BR');
+  await slot('user').filter({hasText:'Responder em thread'}).click();
+  phase='human branch ready';
+  await page.waitForFunction(()=>document.querySelectorAll('[data-transcript]').length===2&&!document.querySelectorAll('[data-transcript]')[1].innerText.includes('First branch'));
+  phase='human branch send';
+  await send(editors.nth(1),'Other branch');
+  await slot('user').filter({hasText:'2 respostas'}).waitFor();
+  phase='return to answer branch';
+  await slot('rail').filter({hasText:'First branch'}).click();
+  await waitText(page.locator('[data-transcript]').last(),'Second message');
+  phase='rename';
+  await page.getByRole('button',{name:'Renomear',exact:true}).last().click();
+  const field=page.locator('input[maxlength="120"]').last();
+  await field.fill('Renamed branch');
+  await field.press('Enter');
+  await slot('rail').filter({hasText:'Renamed branch'}).waitFor();
+  phase='cross-session navigation';
+  await page.getByText('New',{exact:true}).first().click();
+  await page.locator('[data-coding-session]').waitFor({state:'detached'});
+  await send(editors.first(),'Another session');
+  await slot('answer').waitFor();
+  await page.reload();
+  await slot('answer').waitFor();
+  await slot('rail').filter({hasText:'Threads'}).first().click();
+  await slot('rail').filter({hasText:'Renamed branch'}).click();
+  await waitText(page.locator('[data-transcript]').last(),'Second message');
+  phase='remove';
+  cli('plugin','remove',plugin);
+  await page.locator('[data-pi-threads-slot]').first().waitFor({state:'detached'});
+  await page.locator('[data-transcript-user]').first().waitFor();
+  phase='reinstall';
+  cli('plugin','install',plugin,'--yes');
+  await slot('rail').filter({hasText:'Renamed branch'}).waitFor();
+  assert.equal(await slot('user').count(),1);
+  assert.equal(await slot('answer').count(),1);
+  assert.deepEqual(errors,[]);
+  console.log('OK: real install, both origins, model change, localization, rename, cross-session navigation, removal and reinstall');
+}catch{
+  console.error('E2E failed at '+phase);
+  process.exitCode=1;
+}finally{
+  try{await browser?.close()}finally{
+    provider.close();
+    if(started)cli('stop');
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+}

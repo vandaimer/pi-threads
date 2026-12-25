@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.7.0",
   "name": "pithreads.core",
   "title": "Pi Threads",
   "description": "Branch a Pi Roam conversation from a message and follow replies in a side panel.",
@@ -8,7 +8,8 @@
     "pi.coding",
     "pi.transcript",
     "pi.sessions",
-    "pi.harness"
+    "pi.harness",
+    "pi.mentions"
   ],
   "default": "on"
 }

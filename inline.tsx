@@ -24,8 +24,19 @@ export function useSelection(session:SessionId,person:string){
   const key=selectionKey(session,area,person);
   return useSyncExternalStore(subscribe,()=>selections.get(key));
 }
-function language(person:string){
-  try{return localStorage.getItem('pithreads.core.language:'+person)==='pt-BR'?ptBR:en}catch{return en}
+const languages=new Map<string,string>();
+export function useLanguage(person:string){
+  const key='pithreads.core.language:'+person;
+  const t=useSyncExternalStore(subscribe,()=>{
+    let value=languages.get(key);
+    try{value??=localStorage.getItem(key)??'en'}catch{/* storage unavailable */}
+    return value==='pt-BR'?ptBR:en;
+  });
+  return [t,(value:string)=>{
+    languages.set(key,value);
+    try{localStorage.setItem(key,value)}catch{/* in memory only */}
+    changed();
+  }] as const;
 }
 
 export function Inline({session,conversation,show}:{show:()=>void}&SessionPartProps){
@@ -44,7 +55,7 @@ export function Inline({session,conversation,show}:{show:()=>void}&SessionPartPr
     if(!frame||frame.dataset.codingSession!==session||!person||!area)return;
     const key=selectionKey(session,area,person);
     const open=(address:Address)=>{
-      selections.set(key,{...address});changed();showRef.current();
+      selections.set(key,{at:address.at,conversation:address.conversation});changed();showRef.current();
     };
     mounted.set(frame,{session,person,open});changed();
     if(intent?.session===session&&intent.person===person&&intent.until>Date.now()){
@@ -54,12 +65,13 @@ export function Inline({session,conversation,show}:{show:()=>void}&SessionPartPr
     const stop=observe(frame,()=>messages(frame,session,conversation),setSlots);
     return ()=>{stop();mounted.delete(frame);selections.delete(key);changed()};
   },[session,conversation,area,person]);
-  const t=language(person??'');
+  const [t]=useLanguage(person??'');
+  const byEntry=new Map(catalog.items.filter(row=>row.parent===conversation).map(row=>[row.at,row] as const));
   return <><span hidden ref={host}/>{slots.map(({node,parent,key,kind},i)=>{
     const at=Number(key) as Address['at'];
-    const row=catalog.items.find(x=>x.parent===conversation&&x.at===at);
+    const row=byEntry.get(at);
     if(!row&&!send)return null;
-    return createPortal(<button type="button" className={styles.inline} data-populated={!!row}
+    return createPortal(<button type="button" className={styles.inline} data-origin={kind} data-populated={!!row}
       disabled={action.pending} title={row?.title??action.error} onClick={async ()=>{
         const frame=host.current?.closest<HTMLElement>('[data-coding-session]');
         const target=frame&&mounted.get(frame);
@@ -90,10 +102,28 @@ function Tree({session,parent}:{session:SessionId;parent:HTMLElement}){
   const [fold,setFold]=useState<boolean>();
   const expanded=fold??!!current;
   const catalog=useThreads(session,!!current||expanded);
-  if(!person||!catalog.items.length)return null;
-  const t=language(person);
+  const [t]=useLanguage(person??'');
+  // Keep only a presence hint across reloads. Fetch titles on expansion, not
+  // by starting a worker for every inactive session in the rail.
+  const hint='pithreads.core.populated:'+JSON.stringify([person,session]);
+  const active=!!current||expanded;
+  const [remembered,remember]=useState<string>();
+  useEffect(()=>{
+    try{
+      if(active&&!catalog.loading&&!catalog.error){
+        if(catalog.items.length)localStorage.setItem(hint,'1');
+        else localStorage.removeItem(hint);
+      }
+      remember(localStorage.getItem(hint)==='1'?hint:undefined);
+    }catch{/* No persistent hints without browser storage. */}
+  },[active,hint,catalog.items.length,catalog.loading,catalog.error]);
+  if(!person||(!catalog.items.length&&remembered!==hint))return null;
   return <div className={styles.tree}>
-    <button aria-expanded={expanded} onClick={()=>setFold(!expanded)}>{expanded?'▾':'▸'} Threads · {catalog.items.length}</button>
+    <button aria-expanded={expanded} onClick={()=>setFold(!expanded)}>{expanded?'▾':'▸'} Threads{catalog.items.length?' · '+catalog.items.length:''}
+      {!expanded&&catalog.items.some(catalog.unread)&&<strong aria-label={t.unread}> ●</strong>}
+    </button>
+    {expanded&&catalog.loading&&<small>{t.loading}</small>}
+    {expanded&&catalog.error&&<button onClick={catalog.refresh}>{t.refresh}</button>}
     {expanded&&catalog.items.map(item=><button key={item.conversation} onClick={()=>{
       if(current)return current.open(item);
       const link=parent.querySelector<HTMLAnchorElement>('a[data-coding-row]');

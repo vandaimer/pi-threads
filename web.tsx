@@ -1,28 +1,36 @@
-import {defineFacet,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
+import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
+import {Mentions} from '@earendil-works/pi-roam/v1/mentions';
 import {AgentConversation} from '@earendil-works/pi-roam/v1/sessions';
 import {ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
-import {SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,SessionComposer,
-  TranscriptDock,AttachDrop,type SessionComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
+import {composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
+  TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
 import {useEffect,useRef,useState} from 'react';
 import {threadsPlugin} from './plugin.ts';
 import {Threads,type Source,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
-import {en,ptBR} from './strings.ts';
+import {type en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
-import {Inline,Rail,useSelection} from './inline.tsx';
+import {Inline,Rail,useSelection,useLanguage} from './inline.tsx';
 import styles from './threads.module.css';
 
 const messages=threadsPlugin.messages({en:{title:'Threads'}});
 const pane=plugin('pithreads.core').sidePart<undefined>('threads');
 const none=[] as const;
+const viewFields=['view'] as const;
 type Address=Pick<ThreadInfo,'conversation'|'at'>;
-type Props={session:SessionId;main:ConversationKey;storage:string};
+type Props={session:SessionId;main:ConversationKey;person:string};
+
+function Control({where}:ComposerButtonProps){
+  return where.session&&where.conversation
+    ? <Header session={where.session} conversation={where.conversation}/> : null;
+}
 
 function Header(props:SessionPartProps){
+  const main=useMainConversation(props.session);
   const side=useSessionSide();
-  if(!side)return null;
+  if(!side||main.kind!=='ready'||main.main!==props.conversation)return null;
   return <><Inline {...props} show={()=>side.open(pane)}/><button type="button" className={styles.trigger} onClick={()=>side.open(pane)}>Threads</button></>;
 }
 
@@ -31,17 +39,14 @@ function Panel({session}:SidePartProps<undefined>){
   const me=useMe();
   if(main.kind!=='ready'||me?.kind!=='person')return null;
   return <Browser key={JSON.stringify([session,main.main,me.person])}
-    session={session} main={main.main} storage={'pithreads.core.language:'+me.person}/>;
+    session={session} main={main.main} person={me.person}/>;
 }
 
-function Browser({session,main,storage}:Props){
-  const [pt,setPt]=useState(()=>{
-    try{return localStorage.getItem(storage)==='pt-BR'}catch{return false}
-  });
-  const t=pt?ptBR:en;
+function Browser({session,main,person}:Props){
+  const [t,setLanguage]=useLanguage(person);
   const [selected,select]=useState<Address>();
   const [picking,setPicking]=useState(false);
-  const requested=useSelection(session,storage.slice('pithreads.core.language:'.length));
+  const requested=useSelection(session,person);
   useEffect(()=>{if(requested){select(requested);setPicking(false)}},[requested]);
   const [before,setBefore]=useState(0);
   const [page,setPage]=useState<{items:readonly Source[];next:number}>();
@@ -71,17 +76,14 @@ function Browser({session,main,storage}:Props){
   }
   const item=catalog.items.find(i=>i.conversation===selected?.conversation);
   const error=catalog.error || (picking && (load.error||branch.error));
-  return <div className={styles.pane} lang={pt?'pt-BR':'en'}>
+  return <div className={styles.pane} lang={t===ptBR?'pt-BR':'en'}>
     <div className={styles.bar}>
       {selected||picking ? <button disabled={branch.pending} onClick={()=>{
         select(undefined);setPicking(false);catalog.refresh();
       }}>← {t.back}</button> :
         send&&<button className={styles.primary} onClick={()=>{setBefore(0);setPicking(true)}}>+ {t.newThread}</button>}
       {!selected&&<button onClick={()=>{catalog.refresh();setBefore(0);reload(n=>n+1)}}>{t.refresh}</button>}
-      <select aria-label={t.language} value={pt?'pt-BR':'en'} onChange={event=>{
-        setPt(event.target.value==='pt-BR');
-        try{localStorage.setItem(storage,event.target.value)}catch{/* Keep in memory. */}
-      }}>
+      <select aria-label={t.language} value={t===ptBR?'pt-BR':'en'} onChange={event=>setLanguage(event.target.value)}>
         <option value="en">English</option><option value="pt-BR">Português (BR)</option>
       </select>
     </div>
@@ -93,8 +95,8 @@ function Browser({session,main,storage}:Props){
         </TranscriptEntryLink>
         {item&&catalog.unread(item)&&<button onClick={()=>catalog.markRead(item)}>{t.read}</button>}
       </div>
-      {item&&<Title item={item} t={t} rename={catalog.rename}/>}
-      <Conversation key={selected.conversation} session={session} conversation={selected.conversation} item={item} markRead={catalog.markRead}/>
+      {item&&<Title key={item.conversation} item={item} t={t} rename={catalog.rename}/>}
+      <Conversation key={selected.conversation} session={session} conversation={selected.conversation} main={main} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
     </> : <div className={styles.list}>
       {picking ? <>
         <p>{t.pick}</p>
@@ -143,27 +145,48 @@ function Title({item,t,rename}:{item:ThreadInfo;t:typeof en;rename:ReturnType<ty
   </form>;
 }
 
-function Conversation({session,conversation,item,markRead}:SessionPartProps & {
-  item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
+function Conversation({session,conversation,main,item,refresh,markRead}:SessionPartProps & {
+  main:ConversationKey;refresh:()=>void;item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
 }){
   const [shown,setShown]=useState(0);
   useEffect(()=>{
     if(item&&item.answeredAt>0&&item.answeredAt===shown)markRead(item);
   },[shown,item,markRead]);
-  const feed=useHeld(AgentConversation,{session,conversation},none);
-  const writes=feed.kind==='ready'&&feed.held.can.send!==undefined;
-  const composer=useRef<SessionComposerHandle>(null);
+  const feed=useHeld(AgentConversation,{session,conversation},viewFields);
+  const threads=useHeld(Threads,{session},none);
+  const mentions=useHeld(Mentions,{session,conversation},none);
+  const check=mentions.kind==='ready'?mentions.held.can.send?.check:undefined;
+  const can=feed.kind==='ready'?feed.held.can:undefined;
+  const sender=can?.send;
+  const view=feed.kind==='ready'?feed.held.data.view as {docs?:{'pi.live'?:{run?:unknown}}}|null:null;
+  const busy=view?.docs?.['pi.live']?.run!==undefined;
+  const sync=threads.kind==='ready'?threads.held.can.configure?.sync:undefined;
+  const writes=sender!==undefined&&threads.kind==='ready'&&!!threads.held.can.send;
+  const stop=busy?can?.stop?.abort:undefined;
+  useEffect(()=>{if(!busy)refresh()},[busy,refresh]);
+  const composer=useRef<ComposerHandle>(null);
   return <AttachDrop to={composer}><div className={styles.pane}>
     <Transcript onShown={at=>setShown(at)} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
-    {writes&&<TranscriptDock><SessionComposer session={session} conversation={conversation} ref={composer}/></TranscriptDock>}
+    {writes&&<TranscriptDock><Composer
+      draft={session+'/'+conversation} where={{workspace:session,session,conversation}} ref={composer}
+      check={check?((asked,ctx)=>check({mentions:[...asked]},ctx)):undefined}
+      stop={stop?(ctx=>stop({},ctx)):undefined}
+      send={async(parts,{whenBusy},ctx)=>{
+        const requestId=uuidv7();
+        if(sync)await sync({parent:main,conversation},ctx);
+        ctx.abortSignal?.throwIfAborted();
+        const result=await sender.submit({parts:[...parts],whenBusy,to:'agent',requestId},ctx);
+        refresh();
+        return result;
+      }}/></TranscriptDock>}
   </div></AttachDrop>;
 }
 
 export default defineFacet((_host,self)=>{
   self.contribute(Translations,messages.translations);
   self.contribute(CodingRailSections,[{slot:'header',order:75,part:'pithreads.core.tree',component:Rail}]);
+  composerPart(self,{slot:'controls',part:'pithreads.core.open',component:Control});
   self.contribute(SessionParts,[
-    {slot:'header',part:'pithreads.core.open',component:Header},
     sidePart({token:pane,title:messages.message('title'),icon:ChatBubbleIcon,component:Panel}),
   ]);
 });

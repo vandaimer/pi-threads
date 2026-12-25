@@ -1,6 +1,6 @@
 {
   "name": "pi-threads",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "peerDependencies": {
@@ -11,7 +11,9 @@
   },
   "scripts": {
     "check": "node check.mjs",
-    "test": "node check.mjs && node integration.mjs"
+    "test": "node check.mjs && node model-probe.mjs && node integration.mjs",
+    "test:browser": "node browser-probe.mjs",
+    "test:e2e": "node e2e.mjs"
   },
   "description": "Branch a Pi Roam conversation from a message and follow replies in a side panel.",
   "engines": {

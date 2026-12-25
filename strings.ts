@@ -1,4 +1,5 @@
 export const en = {
+  "noModel": "Choose a model in the main conversation first.",
   "respond": "Reply in thread",
   "reply": "reply",
   "replies": "replies",
@@ -36,6 +37,7 @@ export const en = {
 };
 
 export const ptBR: typeof en = {
+  "noModel": "Escolha um modelo na conversa principal primeiro.",
   "respond": "Responder em thread",
   "reply": "resposta",
   "replies": "respostas",

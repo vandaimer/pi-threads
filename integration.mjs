@@ -26,7 +26,7 @@ try {
   await builtFacet('.','web',WEB_MODULES,ctx);
   console.log('OK: source preview, worker and web facets');
   const plugin=join(tmp,'source');
-  for(const name of ['sync-probe.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
+  for(const name of ['sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
     cpSync(name,join(plugin,name));
   }
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
@@ -35,7 +35,7 @@ try {
   const {inputDraft}=await import(root+'/dist/plugins/harness/contract.js');
   const {threadFor}=await import(plugin+'/fork.ts');
   const {listThreads,renameThread,sources}=await import(plugin+'/index-worker.ts');
-  const {syncIdle}=await import(plugin+'/sync-probe.ts');
+  const {syncIdle}=await import(plugin+'/sync.ts');
   const requests=[];
   const gate=Promise.withResolvers();
   const answer={role:'assistant',content:[{type:'thinking',thinking:'PRIVATE'},{type:'text',text:'Answer'}],timestamp:Date.now(),api:'fixture',provider:'local',model:'A',stopReason:'stop',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};

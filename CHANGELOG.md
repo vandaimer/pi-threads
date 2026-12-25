@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0]
+
+- Reply directly to a human message or final answer. Reopen threads from inline counts.
+- Expand threads under their session in the coding sidebar, including after a page reload.
+- Synchronize an idle thread's model, provider and thinking before sending with Configure access.
+- Use a compact thread composer and keep the panel's original message picker as a fallback.
+- Exercise the complete installation lifecycle with a disposable Pi and a simulated provider.
+
 ## [0.6.0]
 
 - Open Threads from the session header or side panel menu.

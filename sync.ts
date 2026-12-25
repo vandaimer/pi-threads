@@ -1,10 +1,10 @@
-// Experimental: a worker would also require Configure and derive main from
-// SessionSettings. Never take a provider or a model ID from page input.
+// Only called under Configure. Resolve both choices inside the same Durable commit.
 import {AgentDoc,LiveDoc,InboxDoc,configure} from '@earendil-works/pi-roam/v1/worker';
 import type {Tx, ConversationId} from '@earendil-works/pi-durable';
 import {ThreadOrigin} from './index-worker.ts';
 
 export async function syncIdle(tx:Tx,main:ConversationId,target:ConversationId){
+  if(!Number.isSafeInteger(target)||target===main)return 'unrelated';
   const c=await tx.conversation(target);
   if(!c||c.owner||c.parent?.conversationId!==main)return 'unrelated';
   const origin=await tx.doc(ThreadOrigin,target);

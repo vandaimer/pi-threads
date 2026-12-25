@@ -15,7 +15,7 @@ const mocks=[
   'export const useSessionSide=()=>({area:"test"});',
   'export const useHeld=()=>({kind:"ready",held:{can:{send:{branch:async args=>{window.calls.push(args);return "30"}}}}});',
   'export const useAction=()=>({run:async f=>({kind:"done",value:await f({})})});',
-  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,count:2,title:session.endsWith("1")?"Alpha":"Beta"}],unread:()=>true});'
+  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,count:2,title:session.endsWith("1")?"Alpha":"Beta"}],unread:()=>true,loading:false});'
 ].join('\n');
 const contents=[
   'import {createRoot} from "react-dom/client";',

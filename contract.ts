@@ -13,13 +13,14 @@ export const ThreadInfo=obj({
 export type ThreadInfo=Static<typeof ThreadInfo>;
 
 export const Threads=threads.remote('threads',{
-  version:1, params:{session:SessionId},hostAddress:({session})=>Session({session}),
+  version:2, params:{session:SessionId},hostAddress:({session})=>Session({session}),
   admission:obj({}),state:{},
   methods:{
     list:method(obj({}),arr(ThreadInfo)),
     branch:method(obj({parent:ConversationKey,at:entry}),ConversationKey),
+    sync:method(obj({parent:ConversationKey,conversation:ConversationKey})),
     rename:method(obj({conversation:ConversationKey,title:str({min:1,max:120})})),
     sources:method(obj({before:int({min:0})}),obj({items:arr(Source),next:int({min:0})})),
   },
-  ticks:{read:{gives:['list','sources']},send:{gives:['branch','rename']}}
+  ticks:{read:{gives:['list','sources']},send:{gives:['branch','rename']},configure:{gives:['sync']}}
 });

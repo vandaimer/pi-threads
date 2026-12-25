@@ -21,3 +21,8 @@
 .tree button + button { padding-inline-start:18px; }
 .inline[data-populated=true],.tree strong { color:var(--semantic-color-text-link,currentColor); font-weight:600; }
 .inline:hover,.tree button:hover { text-decoration:underline; }
+.inline[data-origin="user"] { display:block; margin-inline-start:auto; }
+.inline[data-populated=true] { border-radius:9px; background:color-mix(in srgb,currentColor 8%,transparent); }
+.inline:disabled { opacity:.65; cursor:progress; }
+.tree button + button { border-inline-start:1px solid color-mix(in srgb,currentColor 16%,transparent); margin-inline-start:12px; }
+.tree button:focus-visible,.inline:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
