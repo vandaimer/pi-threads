@@ -1,19 +1,15 @@
 .pane { display:flex; flex:1; flex-direction:column; contain:size; min-inline-size:0; min-block-size:0; gap:8px; }
 .bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-inline:10px; overflow-wrap:anywhere; }
-.bar select { margin-inline-start:auto; }
-.bar input { min-width:0; flex:1; }
 .list { flex:1; overflow:auto; padding:0 10px 12px; }
-.bar button, .list button, .bar select, .bar input, .trigger {
+.bar button, .list button, .trigger {
   font:inherit; font-size:13px; color:inherit; background:transparent;
   padding:6px 9px; border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:8px;
 }
-.bar select { color-scheme:light dark; }
-.bar option { background:Canvas; color:CanvasText; }
 .bar button, .list button, .trigger { cursor:pointer; }
 .bar button:hover, .list button:hover, .trigger:hover { background:color-mix(in srgb,currentColor 8%,transparent); }
 .bar button:disabled, .list button:disabled { opacity:.55; cursor:default; }
-.list .row { display:flex; flex-direction:column; gap:5px; width:100%; text-align:start; overflow-wrap:anywhere; padding:12px; margin-bottom:7px; }
-.row small { opacity:.84; }
+.list .row { display:flex; flex-direction:column; gap:5px; width:100%; text-align:start; overflow-wrap:anywhere; padding:10px 12px; margin-block:2px; border:0; }
+.row small { opacity:.68; font-size:12px; }
 .bar .primary, .bar a, .row strong { color:var(--semantic-color-text-link,currentColor); font-weight:600; }
 .inline,.tree button { font:inherit; font-size:12px; color:inherit; background:none; border:0; cursor:pointer; padding:4px 8px; text-align:start; }
 .tree { display:grid; padding-inline-start:18px; min-width:0; }
@@ -37,6 +33,28 @@
 .excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; white-space:pre-line; }
 .origin button { color:var(--semantic-color-text-link,inherit); background:none; border:0; padding:5px 0; cursor:pointer; font:inherit; font-size:12px; }
 .origin button:hover { text-decoration:underline; }
-.threadTitle { flex:1; min-inline-size:0; }
-.bar button.options { display:inline-grid; place-items:center; padding:4px; border:0; }
-.options svg { width:18px; height:18px; }
+.toolbar {
+  display:flex; flex-wrap:wrap; align-items:center; gap:2px; padding:4px 8px 7px;
+  border-block-end:1px solid color-mix(in srgb,currentColor 10%,transparent);
+}
+.threadTitle { flex:1; min-inline-size:0; padding-inline:5px; font-size:14px; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.icon,.start {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; height:30px; gap:5px;
+  background:transparent; color:inherit; border:0; border-radius:7px; cursor:pointer; font:inherit;
+}
+.icon { width:30px; padding:0; color:color-mix(in srgb,currentColor 70%,transparent); }
+.start { padding:0 8px; margin-inline-end:auto; font-size:13px; font-weight:550; }
+.icon svg,.start svg { width:18px; height:18px; }
+.icon:hover,.icon[aria-expanded=true],.start:hover { color:inherit; background:color-mix(in srgb,currentColor 8%,transparent); }
+.icon:disabled { opacity:.45; cursor:default; }
+.toolbar .notice { order:1; flex-basis:100%; margin:6px 0 0; }
+.preferences { display:grid; gap:14px; width:min(310px,calc(100vw - 32px)); padding:16px; font-size:13px; }
+.preferences label { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.preferences select { color:inherit; background:transparent; border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:7px; padding:5px; font:inherit; }
+.preferences option { color:CanvasText; background:Canvas; }
+.preference { border-block-start:1px solid color-mix(in srgb,currentColor 12%,transparent); padding-block-start:12px; }
+.preference p { font-size:12px; line-height:1.5; opacity:.72; margin:5px 0 0; }
+.edit { flex:1; min-width:0; display:flex; align-items:center; flex-wrap:wrap; }
+.edit input { flex:1; min-width:0; font:inherit; color:inherit; background:transparent; border:1px solid color-mix(in srgb,currentColor 28%,transparent); border-radius:6px; padding:4px 6px; }
+.command { display:inline-flex; align-items:center; gap:9px; min-width:140px; }
+.command svg { flex:none; width:17px; height:17px; opacity:.8; }

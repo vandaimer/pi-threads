@@ -20,9 +20,9 @@ No separate application, launcher or API key is required. Only install code you 
 
 Alternatively, open **Threads** from the main composer or the side area's **+** menu, select **New thread**, and choose the source. This path also works if a layout lacks inline controls.
 
-Threads appear in the list after the first reply. The first message supplies a provisional title. **••• → Rename** changes it for the session. Long source messages in a thread start as a three-line preview. **Show more** reveals the native message, and **Show less** restores the preview. **View original** jumps to the source message.
+Threads appear in the list after the first reply. The first message supplies a provisional title. **••• → Rename** changes it for the session. Long source messages in a thread start as a three-line preview. **Show more** reveals the native message, and **Show less** restores the preview. **••• → View original** jumps to the source message. The back arrow returns to the thread list.
 
-The panel shows activity and reply counts, excluding the source and tool calls. The list refreshes periodically. An unread answer is marked read when Pi Roam reports it visible. You can also choose **Mark as read**.
+The panel shows activity and reply counts, excluding the source and tool calls. The list refreshes periodically. An unread answer is marked read when Pi Roam reports it visible. You can also choose **••• → Mark as read**.
 
 ## Model selection
 
@@ -30,7 +30,7 @@ Choose the provider, model and thinking level in the main conversation. For peop
 
 ## Language and data
 
-English is the default. Choose **Português (BR)** in the panel to switch languages immediately. The selection, read markers and hints about which sessions have threads are stored in the browser per person. This does not change Pi Roam's own language or translate messages.
+English is the default. Choose **⚙ → Language → Português (BR)** in thread settings to switch languages immediately. The selection, read markers and hints about which sessions have threads are stored in the browser per person. This does not change Pi Roam's own language or translate messages.
 
 Threads use the existing session and its permissions. They are not private from other session participants. Tool actions can affect the same files as the main conversation. Ordinary provider charges apply to replies.
 

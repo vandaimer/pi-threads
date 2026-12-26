@@ -2,7 +2,7 @@ import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {Mentions} from '@earendil-works/pi-roam/v1/mentions';
 import {AgentConversation} from '@earendil-works/pi-roam/v1/sessions';
-import {Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
+import {Popover,ArrowBackIcon,SettingsIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
 import {composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
   TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
@@ -47,7 +47,6 @@ function Panel({session}:SidePartProps<undefined>){
 function Browser({session,main,person}:Props){
   const [t,setLanguage]=useLanguage(person);
   const automatic=useAutoTitles(person);
-  const [settings,setSettings]=useState(false);
   const [notice,setNotice]=useState(false);
   const [selected,select]=useState<Address>();
   const [picking,setPicking]=useState(false);
@@ -93,25 +92,48 @@ function Browser({session,main,person}:Props){
   }
   const error=catalog.error || (picking && (load.error||branch.error));
   return <div className={styles.pane} lang={t===ptBR?'pt-BR':'en'}>
-    <div className={styles.bar}>
-      {selected||picking ? <button disabled={branch.pending} onClick={()=>{
-        select(undefined);setPicking(false);catalog.refresh();
-      }}>← {t.back}</button> :
-        send&&<button className={styles.primary} onClick={()=>{setBefore(0);setPicking(true)}}>+ {t.newThread}</button>}
-      {!selected&&<button onClick={()=>{catalog.refresh();setBefore(0);reload(n=>n+1)}}>{t.refresh}</button>}
-      {configure&&<button type="button" aria-label={t.settings} title={t.settings} aria-expanded={settings}
-        onClick={()=>setSettings(v=>!v)}>⚙</button>}
-      <select aria-label={t.language} value={t===ptBR?'pt-BR':'en'} onChange={event=>setLanguage(event.target.value)}>
-        <option value="en">English</option><option value="pt-BR">Português (BR)</option>
-      </select>
-    </div>
-    {configure&&settings&&<div className={styles.notice}>
-      <label><input type="checkbox" checked={automatic} onChange={event=>{
-        setAutoTitles(person,event.currentTarget.checked);setNotice(false);
-      }}/> {t.autoTitles}</label>
-      <span>{t.autoDetail}</span>
-    </div>}
-    {configure&&automatic&&notice&&selected&&!settings&&<div className={styles.notice} role="status">
+    <header className={styles.toolbar} data-pi-threads-header="">
+      {(selected||picking)&&<button className={styles.icon} aria-label={t.back} title={t.back}
+        disabled={branch.pending} onClick={()=>{select(undefined);setPicking(false);catalog.refresh()}}>
+        <ArrowBackIcon/>
+      </button>}
+      {selected&&read?<Title key={selected.conversation} item={item} t={t}
+        session={session} main={main} at={selected.at}
+        mark={item&&catalog.unread(item)?()=>catalog.markRead(item):undefined}
+        generate={configure&&item?.unnamed&&(!automatic||item.titleFailed)?generate:undefined}
+        rename={catalog.rename}/> : <>
+        {picking?<strong className={styles.threadTitle}>{t.newThread}</strong>:
+          send&&<button className={styles.start} onClick={()=>{setBefore(0);setPicking(true)}}>
+            <AddIcon/>{t.newThread}
+          </button>}
+        <button className={styles.icon} aria-label={t.refresh} title={t.refresh}
+          onClick={()=>{catalog.refresh();setBefore(0);reload(n=>n+1)}}><RefreshIcon/></button>
+      </>}
+      <Popover.Root>
+        <Popover.Trigger className={styles.icon} aria-label={t.settings} title={t.settings}>
+          <SettingsIcon/>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner align="end" sideOffset={5}>
+            <Popover.Popup aria-label={t.settings} className={styles.preferences} lang={t===ptBR?'pt-BR':'en'}>
+              <strong>{t.settings}</strong>
+              <label>{t.language}
+                <select aria-label={t.language} value={t===ptBR?'pt-BR':'en'} onChange={event=>setLanguage(event.target.value)}>
+                  <option value="en">English</option><option value="pt-BR">Português (BR)</option>
+                </select>
+              </label>
+              {configure&&<div className={styles.preference}>
+                <label>{t.autoTitles}<input type="checkbox" checked={automatic} onChange={event=>{
+                  setAutoTitles(person,event.currentTarget.checked);setNotice(false);
+                }}/></label>
+                <p>{t.autoDetail}</p>
+              </div>}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    </header>
+    {configure&&automatic&&notice&&selected&&<div className={styles.notice} role="status">
       <strong>{t.autoNotice}</strong><span>{t.autoDetail}</span>
       <div className={styles.bar}>
         <button onClick={()=>{setAutoTitles(person,false);setNotice(false)}}>{t.disable}</button>
@@ -120,13 +142,6 @@ function Browser({session,main,person}:Props){
     </div>}
     {error&&<div role="alert">{error}</div>}
     {selected&&read ? <>
-      <div className={styles.bar}>
-        <TranscriptEntryLink session={session} conversation={main} entry={selected.at}>
-          {href=><a href={href}>{t.source}</a>}
-        </TranscriptEntryLink>
-        {item&&catalog.unread(item)&&<button onClick={()=>catalog.markRead(item)}>{t.read}</button>}
-      </div>
-      {item&&<Title key={item.conversation} item={item} t={t} generate={configure&&item.unnamed&&(!automatic||item.titleFailed)?generate:undefined} rename={catalog.rename}/>}
       <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
     </> : <div className={styles.list}>
       {picking ? <>
@@ -154,34 +169,37 @@ function Browser({session,main,person}:Props){
   </div>;
 }
 
-function Title({item,t,rename,generate}:{
-  item:ThreadInfo;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];generate:(()=>Promise<boolean>)|undefined;
+function Title({item,t,rename,generate,session,main,at,mark}:{
+  session:SessionId;main:ConversationKey;at:Address['at'];mark:(()=>void)|undefined;
+  item:ThreadInfo|undefined;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];generate:(()=>Promise<boolean>)|undefined;
 }){
   const [draft,setDraft]=useState<string>();
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState(false);
   const [confirm,setConfirm]=useState(false);
-  if(draft===undefined||!rename)return <>
-    <div className={styles.bar}>
-      <strong className={styles.threadTitle} dir="auto">{item.title}</strong>
-      {(rename||generate)&&<Menu.Root>
-        <Menu.Trigger className={styles.options} aria-label={t.options} disabled={saving}>
-          <MoreHorizIcon/>
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner align="end" sideOffset={4}>
-            <Menu.Popup>
-              {rename&&<Menu.Item onClick={()=>{setDraft(item.title);setConfirm(false);setError(false)}}>
-                <EditIcon/>{t.rename}
-              </Menu.Item>}
-              {generate&&<Menu.Item onClick={()=>{setConfirm(true);setError(false)}}>
-                <AutoAwesomeIcon/>{t.generate}
-              </Menu.Item>}
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>}
-    </div>
+  if(draft===undefined||!rename||!item)return <>
+    <strong className={styles.threadTitle} dir="auto" title={item?.title}>{item?.title||t.newThread}</strong>
+    <Menu.Root>
+      <Menu.Trigger className={styles.icon} aria-label={t.options} title={t.options} disabled={saving}>
+        <MoreHorizIcon/>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={4}>
+          <Menu.Popup>
+            <TranscriptEntryLink session={session} conversation={main} entry={at}>
+              {href=><Menu.LinkItem href={href}><span className={styles.command}><ReplyIcon/>{t.source}</span></Menu.LinkItem>}
+            </TranscriptEntryLink>
+            {mark&&<Menu.Item onClick={mark}><span className={styles.command}><CheckIcon/>{t.read}</span></Menu.Item>}
+            {item&&rename&&<Menu.Item onClick={()=>{setDraft(item.title);setConfirm(false);setError(false)}}>
+              <span className={styles.command}><EditIcon/>{t.rename}</span>
+            </Menu.Item>}
+            {generate&&<Menu.Item onClick={()=>{setConfirm(true);setError(false)}}>
+              <span className={styles.command}><AutoAwesomeIcon/>{t.generate}</span>
+            </Menu.Item>}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
     {confirm&&generate&&<div className={styles.notice} onKeyDown={e=>{
       if(e.key==='Escape'&&!saving){setConfirm(false);e.stopPropagation()}
     }}>
@@ -197,7 +215,9 @@ function Title({item,t,rename,generate}:{
       {error&&<span role="alert">{t.failedTitle}</span>}
     </div>}
   </>;
-  return <form className={styles.bar} onSubmit={async event=>{
+  return <form className={styles.edit} onKeyDown={event=>{
+    if(event.key==='Escape'&&!saving){event.stopPropagation();setDraft(undefined)}
+  }} onSubmit={async event=>{
     event.preventDefault();
     if(saving||!draft.trim())return;
     setSaving(true);
@@ -205,8 +225,8 @@ function Title({item,t,rename,generate}:{
     catch{setError(true)}finally{setSaving(false)}
   }}>
     <input aria-label={t.title} autoFocus value={draft} maxLength={120} disabled={saving} onChange={e=>setDraft(e.target.value)}/>
-    <button disabled={saving||!draft.trim()}>{saving?t.saving:t.save}</button>
-    <button type="button" disabled={saving} onClick={()=>setDraft(undefined)}>{t.cancel}</button>
+    <button className={styles.icon} aria-label={saving?t.saving:t.save} title={t.save} disabled={saving||!draft.trim()}><CheckIcon/></button>
+    <button className={styles.icon} aria-label={t.cancel} title={t.cancel} type="button" disabled={saving} onClick={()=>setDraft(undefined)}><CloseIcon/></button>
     {error&&<span role="alert">{t.updateError}</span>}
   </form>;
 }

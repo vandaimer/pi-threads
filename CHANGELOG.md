@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.2]
+
+- Put thread navigation, title and actions on a single line. Move View original and Mark as read into the thread menu.
+- Keep language and AI preferences in a dedicated settings popover. Preserve language selection without Configure access.
+- Simplify the thread list and inline title editor.
+
 ## [0.9.1]
 
 - Use the native floating thread menu, with keyboard navigation and outside dismissal.
