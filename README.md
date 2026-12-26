@@ -4,7 +4,7 @@ Follow up on a specific message without interrupting the main conversation. Pi T
 
 ## Install
 
-Requires **Pi Roam 1.11.0** with Coding, Sessions, Transcript, Mentions and Harness enabled. The Pi owner installs the plugin:
+Requires **Pi Roam 1.11.0 or 1.12.0** with Coding, Sessions, Transcript, Mentions and Harness enabled. The Pi owner installs the plugin:
 
 1. Open **Settings → This Pi → Plugins**.
 2. Choose **Add plugin** and paste this repository's Git URL.
@@ -40,7 +40,7 @@ Threads use the existing session and its permissions. They are not private from 
 
 The first send in a new thread can trigger one extra request to the session model. It includes up to 240 characters each from the source and first human reply, not the full history. The model is asked for a short title in the language of that reply. The request uses no tools and adds no chat messages. Failures leave the provisional title in place without automatic retries.
 
-Even when automatic titles are off, choose **••• → Generate AI title** and confirm to make a separate request. Manually renamed threads are protected from generation.
+For a provisional title, **••• → Generate AI title** is available only when automatic naming is off or an attempt failed. Confirm to make a separate request. Once named by AI or by hand, a thread only offers **Rename**.
 
 ## Compatibility
 

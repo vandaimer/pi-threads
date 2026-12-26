@@ -1,5 +1,5 @@
 import {t} from './strings.ts';
-import type {ConversationId,ConversationRecord,Cursor,EntryId,EntryRecord,Tx} from '@earendil-works/pi-durable';
+import type {ConversationId,ConversationRecord,Cursor,EntryId,EntryRecord,TaskId,Tx} from '@earendil-works/pi-durable';
 import {type Context,invalid} from '@earendil-works/pi-roam/v1';
 import {type ConversationKey,conversationId,conversationKey,INPUT_ENTRY,inputAuthor,saidParts} from '@earendil-works/pi-roam/v1/harness';
 import {defineDoc,InboxDoc,LiveDoc} from '@earendil-works/pi-roam/v1/worker';
@@ -109,10 +109,12 @@ export async function listThreads(open:OpenHarness,main:ConversationKey,ctx:Cont
         if (!at) continue;
         const {count,last,first,answeredAt}=await history(tx,c.id,at,cache);
         if (!last) continue;
-        const {title,generated}=await tx.doc(ThreadTitle,c.id);
+        const {title,task}=await tx.doc(ThreadTitle,c.id);
+        const pending=!title&&task?await tx.task(task as TaskId):undefined;
+        const unnamed=!title&&!!first&&(!pending||pending.state.status==='terminal');
         const live=await tx.doc(LiveDoc,c.id);
         const busy=!!(live.run || live.compactions?.length || (await tx.doc(InboxDoc,c.id)).items.length);
-        items.push({conversation:conversationKey(c.id),parent:main,at,count,last,busy,answeredAt,manual:!!title&&!generated,
+        items.push({conversation:conversationKey(c.id),parent:main,at,count,last,busy,answeredAt,unnamed,titleFailed:unnamed&&!!task,
           title:title || clip(first??'',72).trimEnd() || `Thread #${at}`});
       }
       cursor=page.next;

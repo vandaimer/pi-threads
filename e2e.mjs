@@ -20,11 +20,20 @@ function cli(...args){
   return result.stdout;
 }
 const calls=[];
+let failed=false;
+const failTitle=process.env.FAIL_TITLE==='1';
 const provider=http.createServer(async(req,res)=>{
   let body='';
   for await(const part of req)body+=part;
   const {model}=JSON.parse(body||'{}');
   const title=body.includes('word thread title');
+  if(title&&failTitle&&!failed&&body.includes('Other branch')){
+    failed=true;
+    calls.push(model);
+    res.writeHead(400,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({error:{message:'Simulated title failure'}}));
+    return;
+  }
   calls.push(model);
   res.writeHead(200,{'Content-Type':'text/event-stream'});
   const write=(delta,finish_reason=null)=>res.write('data: '+JSON.stringify({
@@ -73,6 +82,7 @@ try{
   phase='branch from answer';
   await editors.nth(1).waitFor();
   phase='one-time notice';
+  const action=name=>page.getByRole('menuitem',{name,exact:true});
   const button=name=>page.getByRole('button',{name,exact:true}).last();
   phase='compact original answer';
   const origin=page.locator('[data-pi-threads-slot="origin"]');
@@ -98,10 +108,9 @@ try{
     const toggle=page.getByLabel('Automatic AI titles',{exact:true});
     assert.equal(await toggle.isChecked(),false);
     assert.deepEqual(calls,['sample-a','sample-a']);
-    await toggle.check();
     await button('Thread settings').click();
     await button('Thread options').click();
-    await button('Generate AI title').click();
+    await action('Generate AI title').click();
     await button('Confirm and generate').click();
   }
   await slot('rail').filter({hasText:'Generated topic 3'}).waitFor();
@@ -117,7 +126,7 @@ try{
   await slot('answer').filter({hasText:'4 replies'}).waitFor();
   assert.deepEqual(calls,['sample-a','sample-a','sample-a','sample-b']);
   await button('Thread settings').click();
-  await page.getByLabel('Automatic AI titles',{exact:true}).uncheck();
+  if(!failTitle)await page.getByLabel('Automatic AI titles',{exact:true}).uncheck();
   await button('Thread settings').click();
   phase='language and human source';
   await page.locator('select').last().selectOption('pt-BR');
@@ -132,25 +141,46 @@ try{
   assert.equal(await button('Entendi').count(),0);
   await send(editors.nth(1),'Other branch');
   await slot('user').filter({hasText:'2 respostas'}).waitFor();
-  phase='disabled and manual generation';
+  phase=failTitle?'failed automatic title recovery':'disabled and manual generation';
   await page.waitForTimeout(500);
-  assert.equal(calls.length,5);
+  const beforeManual=failTitle?6:5;
+  assert.equal(calls.length,beforeManual);
+  assert.equal(failed,failTitle);
   await button('Opções da thread').click();
-  await button('Gerar título com IA').click();
+  phase='manual menu item';
+  await action('Gerar título com IA').click();
+  phase='recover title confirmation';
   await button('Confirmar e gerar').click();
-  await slot('rail').filter({hasText:'Generated topic 6'}).waitFor();
-  assert.equal(calls[5],'sample-b');
+  phase='recovered title result';
+  await slot('rail').filter({hasText:'Generated topic '+(beforeManual+1)}).waitFor();
+  assert.equal(calls[beforeManual],'sample-b');
+  if(failTitle){
+    await button('Configurações de threads').click();
+    await page.getByLabel('Títulos automáticos por IA',{exact:true}).uncheck();
+    await button('Configurações de threads').click();
+  }
   phase='return to answer branch';
   await slot('rail').filter({hasText:'Generated topic 3'}).click();
   await waitText(page.locator('[data-transcript]').last(),'Second message');
   await origin.getByText('Mostrar mais').waitFor();
   phase='rename';
   await button('Opções da thread').click();
-  await page.getByRole('button',{name:'Renomear',exact:true}).last().click();
+  await action('Renomear').waitFor();
+  assert.equal(await action('Gerar título com IA').count(),0);
+  await page.keyboard.press('Escape');
+  await action('Renomear').waitFor({state:'hidden'});
+  await button('Opções da thread').click();
+  await action('Renomear').click();
   const field=page.locator('input[maxlength="120"]').last();
   await field.fill('Renamed branch');
   await field.press('Enter');
   await slot('rail').filter({hasText:'Renamed branch'}).waitFor();
+  phase='manual title menu';
+  await button('Opções da thread').click();
+  await action('Renomear').waitFor();
+  assert.equal(await action('Gerar título com IA').count(),0);
+  await page.mouse.click(10,10);
+  await action('Renomear').waitFor({state:'hidden'});
   phase='cross-session navigation';
   await page.getByText('New',{exact:true}).first().click();
   await page.locator('[data-coding-session]').waitFor({state:'detached'});
@@ -174,6 +204,7 @@ try{
   assert.equal(await slot('user').count(),1);
   assert.equal(await slot('answer').count(),1);
   assert.deepEqual(errors,[]);
+  if(failTitle)console.log('OK: manual recovery from failed automatic title');
   console.log('OK: title notice, '+(disableFirst?'immediate opt-out':'automatic generation')+', manual titles, real install, both compact origins, model change, localization, rename, cross-session navigation, removal and reinstall');
 }catch{
   console.error('E2E failed at '+phase);

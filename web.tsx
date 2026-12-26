@@ -2,7 +2,7 @@ import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {Mentions} from '@earendil-works/pi-roam/v1/mentions';
 import {AgentConversation} from '@earendil-works/pi-roam/v1/sessions';
-import {ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
+import {Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
 import {composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
   TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
@@ -126,7 +126,7 @@ function Browser({session,main,person}:Props){
         </TranscriptEntryLink>
         {item&&catalog.unread(item)&&<button onClick={()=>catalog.markRead(item)}>{t.read}</button>}
       </div>
-      {item&&<Title key={item.conversation} item={item} t={t} generate={configure&&!item.manual?generate:undefined} rename={catalog.rename}/>}
+      {item&&<Title key={item.conversation} item={item} t={t} generate={configure&&item.unnamed&&(!automatic||item.titleFailed)?generate:undefined} rename={catalog.rename}/>}
       <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
     </> : <div className={styles.list}>
       {picking ? <>
@@ -160,27 +160,43 @@ function Title({item,t,rename,generate}:{
   const [draft,setDraft]=useState<string>();
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState(false);
-  const [menu,setMenu]=useState<'closed'|'open'|'confirm'>('closed');
-  if(draft===undefined||!rename)return <div className={styles.bar}
-    onKeyDown={e=>{if(e.key==='Escape'&&!saving){setMenu('closed');e.stopPropagation()}}}>
-    <strong dir="auto">{item.title}</strong>
-    {(rename||generate)&&<button type="button" aria-label={t.options} aria-expanded={menu!=='closed'}
-      disabled={saving} onClick={()=>{setError(false);setMenu(menu==='closed'?'open':'closed')}}>•••</button>}
-    {menu==='open'&&<>
-      {rename&&<button onClick={()=>{setDraft(item.title);setMenu('closed');setError(false)}}>{t.rename}</button>}
-      {generate&&<button onClick={()=>setMenu('confirm')}>{t.generate}</button>}
-    </>}
-    {menu==='confirm'&&generate&&<>
+  const [confirm,setConfirm]=useState(false);
+  if(draft===undefined||!rename)return <>
+    <div className={styles.bar}>
+      <strong className={styles.threadTitle} dir="auto">{item.title}</strong>
+      {(rename||generate)&&<Menu.Root>
+        <Menu.Trigger className={styles.options} aria-label={t.options} disabled={saving}>
+          <MoreHorizIcon/>
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner align="end" sideOffset={4}>
+            <Menu.Popup>
+              {rename&&<Menu.Item onClick={()=>{setDraft(item.title);setConfirm(false);setError(false)}}>
+                <EditIcon/>{t.rename}
+              </Menu.Item>}
+              {generate&&<Menu.Item onClick={()=>{setConfirm(true);setError(false)}}>
+                <AutoAwesomeIcon/>{t.generate}
+              </Menu.Item>}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>}
+    </div>
+    {confirm&&generate&&<div className={styles.notice} onKeyDown={e=>{
+      if(e.key==='Escape'&&!saving){setConfirm(false);e.stopPropagation()}
+    }}>
       <span>{t.confirmTitle}</span>
-      <button disabled={saving} onClick={async()=>{
-        setSaving(true);setError(false);
-        try{if(await generate())setMenu('closed');else setError(true)}
-        catch{setError(true)}finally{setSaving(false)}
-      }}>{saving?t.generating:t.confirm}</button>
-      <button disabled={saving} onClick={()=>setMenu('closed')}>{t.cancel}</button>
+      <div className={styles.bar}>
+        <button autoFocus disabled={saving} onClick={()=>setConfirm(false)}>{t.cancel}</button>
+        <button disabled={saving} onClick={async()=>{
+          setSaving(true);setError(false);
+          try{if(await generate())setConfirm(false);else setError(true)}
+          catch{setError(true)}finally{setSaving(false)}
+        }}>{saving?t.generating:t.confirm}</button>
+      </div>
       {error&&<span role="alert">{t.failedTitle}</span>}
-    </>}
-  </div>;
+    </div>}
+  </>;
   return <form className={styles.bar} onSubmit={async event=>{
     event.preventDefault();
     if(saving||!draft.trim())return;

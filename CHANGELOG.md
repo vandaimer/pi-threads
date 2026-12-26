@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.1]
+
+- Use the native floating thread menu, with keyboard navigation and outside dismissal.
+- Offer manual generation only for provisional titles when automatic naming is off or failed. Prevent regeneration of existing titles.
+- Accept Pi Roam 1.12.0 alongside 1.11.0.
+
 ## [0.9.0]
 
 - Collapse long thread origins to three lines. Toggle the native message with Show more / Show less.

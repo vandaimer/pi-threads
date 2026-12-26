@@ -8,12 +8,12 @@ export const Source=obj({at:entry,assistant:bool(),text:str({max:240})});
 export type Source=Static<typeof Source>;
 export const ThreadInfo=obj({
   conversation:ConversationKey,parent:ConversationKey,at:entry,
-  title:str({max:120}),manual:bool(),count:int({min:1}),busy:bool(),answeredAt:int({min:0}),last:entry,
+  title:str({max:120}),unnamed:bool(),titleFailed:bool(),count:int({min:1}),busy:bool(),answeredAt:int({min:0}),last:entry,
 });
 export type ThreadInfo=Static<typeof ThreadInfo>;
 
 export const Threads=threads.remote('threads',{
-  version:4, params:{session:SessionId},hostAddress:({session})=>Session({session}),
+  version:5, params:{session:SessionId},hostAddress:({session})=>Session({session}),
   admission:obj({}),state:{},
   methods:{
     excerpt:method(obj({conversation:ConversationKey}),str({max:600})),

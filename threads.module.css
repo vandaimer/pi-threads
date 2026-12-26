@@ -37,3 +37,6 @@
 .excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; white-space:pre-line; }
 .origin button { color:var(--semantic-color-text-link,inherit); background:none; border:0; padding:5px 0; cursor:pointer; font:inherit; font-size:12px; }
 .origin button:hover { text-decoration:underline; }
+.threadTitle { flex:1; min-inline-size:0; }
+.bar button.options { display:inline-grid; place-items:center; padding:4px; border:0; }
+.options svg { width:18px; height:18px; }

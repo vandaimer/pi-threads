@@ -36,7 +36,7 @@ const TitleTask=defineTask<{parent:ConversationId;at:EntryId;first:EntryId},{pha
     }catch{/* Keep the provisional name and never expose provider errors. */}
     await runtime.commit(async tx=>{
       const doc=await tx.doc(ThreadTitle,runtime.conversationId);
-      const save=!!title&&doc.task===runtime.taskId&&(!doc.title||doc.generated===true);
+      const save=!!title&&doc.task===runtime.taskId&&!doc.title;
       if(save){doc.title=title;doc.generated=true}
       return {status:'terminal',outcome:{status:'completed',result:save}};
     },ctx);
@@ -49,7 +49,7 @@ export async function suggest(open:OpenHarness,main:ConversationKey,key:Conversa
   const task=await open.durable.commit(async tx=>{
     const {id,at}=await requireThread(tx,main,key);
     const doc=await tx.doc(ThreadTitle,id);
-    if(doc.title&&!doc.generated)return;
+    if(doc.title)return;
     if(doc.task){
       const current=await tx.task(doc.task as TaskId);
       if(current&&current.state.status!=='terminal')return doc.task as TaskId<boolean>;
