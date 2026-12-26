@@ -31,7 +31,7 @@ const provider=http.createServer(async(req,res)=>{
     id:'test'+calls.length,object:'chat.completion.chunk',created:Math.floor(Date.now()/1000),model,
     choices:[{index:0,delta,finish_reason}]
   })+'\n\n');
-  write({role:'assistant',content:title?'Generated topic '+calls.length:'Synthetic reply '+calls.length});
+  write({role:'assistant',content:title?'Generated topic '+calls.length:'Synthetic reply '+calls.length+(calls.length===1?' sample'.repeat(60):'')});
   write({},'stop');
   res.end('data: [DONE]\n\n');
 });
@@ -68,12 +68,26 @@ try{
   phase='main conversation';
   await page.goto(link);
   await page.getByText('Coding',{exact:true}).first().click();
-  await send(editors.first(),'Example question');
+  await send(editors.first(),'Example question'+' topic'.repeat(33));
   await slot('answer').click();
   phase='branch from answer';
   await editors.nth(1).waitFor();
   phase='one-time notice';
   const button=name=>page.getByRole('button',{name,exact:true}).last();
+  phase='compact original answer';
+  const origin=page.locator('[data-pi-threads-slot="origin"]');
+  const original=page.locator('[data-transcript]').last().locator('[data-transcript-answer="final"]').first();
+  await origin.getByText('Show more').waitFor();
+  assert.equal(await original.isVisible(),false);
+  assert.ok(await origin.locator('[dir=auto]').evaluate(node=>{
+    const height=parseFloat(getComputedStyle(node).lineHeight);
+    return node.scrollHeight>node.clientHeight&&node.clientHeight<=Math.ceil(3*height);
+  }));
+  assert.equal(await page.locator('[data-transcript]').first().locator('[data-transcript-answer="final"]').first().isVisible(),true);
+  await origin.getByText('Show more').click();
+  await original.waitFor();
+  await origin.getByText('Show less').click();
+  await original.waitFor({state:'hidden'});
   const disableFirst=process.env.DISABLE_FIRST==='1';
   await button(disableFirst?'Disable':'Got it').click();
   phase='automatic title';
@@ -110,6 +124,10 @@ try{
   await slot('user').filter({hasText:'Responder em thread'}).click();
   phase='human branch ready';
   await page.waitForFunction(()=>document.querySelectorAll('[data-transcript]').length===2&&!document.querySelectorAll('[data-transcript]')[1].innerText.includes('First branch'));
+  phase='compact original question';
+  await origin.getByText('Mostrar mais').click();
+  await page.locator('[data-transcript]').last().locator('[data-transcript-user]').first().waitFor();
+  await origin.getByText('Mostrar menos').click();
   phase='human branch send';
   assert.equal(await button('Entendi').count(),0);
   await send(editors.nth(1),'Other branch');
@@ -125,6 +143,7 @@ try{
   phase='return to answer branch';
   await slot('rail').filter({hasText:'Generated topic 3'}).click();
   await waitText(page.locator('[data-transcript]').last(),'Second message');
+  await origin.getByText('Mostrar mais').waitFor();
   phase='rename';
   await button('Opções da thread').click();
   await page.getByRole('button',{name:'Renomear',exact:true}).last().click();
@@ -147,6 +166,7 @@ try{
   phase='remove';
   cli('plugin','remove',plugin);
   await page.locator('[data-pi-threads-slot]').first().waitFor({state:'detached'});
+  assert.equal(await origin.count(),0);
   await page.locator('[data-transcript-user]').first().waitFor();
   phase='reinstall';
   cli('plugin','install',plugin,'--yes');
@@ -154,7 +174,7 @@ try{
   assert.equal(await slot('user').count(),1);
   assert.equal(await slot('answer').count(),1);
   assert.deepEqual(errors,[]);
-  console.log('OK: title notice, '+(disableFirst?'immediate opt-out':'automatic generation')+', manual titles, real install, both origins, model change, localization, rename, cross-session navigation, removal and reinstall');
+  console.log('OK: title notice, '+(disableFirst?'immediate opt-out':'automatic generation')+', manual titles, real install, both compact origins, model change, localization, rename, cross-session navigation, removal and reinstall');
 }catch{
   console.error('E2E failed at '+phase);
   process.exitCode=1;

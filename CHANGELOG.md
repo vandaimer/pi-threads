@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.0]
+
+- Collapse long thread origins to three lines. Toggle the native message with Show more / Show less.
+- Keep short origins, the main transcript and model history unchanged.
+
 ## [0.8.0]
 
 - Enable automatic AI titles for new threads by default with a one-time notice and an immediate opt-out.

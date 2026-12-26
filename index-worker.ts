@@ -37,15 +37,32 @@ function clip(text:string,limit:number) {
 
 // undefined = not a message. An attachment-only input still counts. Match the
 // sessions reporter's final-answer test, but never include thinking in previews.
-export function message(entry:EntryRecord):string|undefined {
+function rawMessage(entry:EntryRecord):string|undefined {
   const m=entry.model?.[0];
   if (entry.kind===INPUT_ENTRY && m?.role==='user' && inputAuthor(entry)?.kind==='person') {
     if (typeof m.content==='string') return '';
-    return clip(clean(saidParts(m.content,entry).map(p=>p.type==='text'?p.text:'').join(' ')),240);
+    return saidParts(m.content,entry).map(p=>p.type==='text'?p.text:'').join(' ');
   }
   if (entry.kind!=='pi.assistant' || m?.role!=='assistant' || m.content.some(p=>p.type==='toolCall')) return;
-  const text=clean(m.content.map(p=>p.type==='text'?p.text:'').join(' '));
-  if (text || m.content.some(p=>p.type==='thinking' && p.thinking.trim())) return clip(text,240);
+  const text=m.content.map(p=>p.type==='text'?p.text:'').join(' ');
+  if (text.trim() || m.content.some(p=>p.type==='thinking' && p.thinking.trim())) return text;
+}
+
+export function message(entry:EntryRecord){
+  const text=rawMessage(entry);
+  return text===undefined?undefined:clip(clean(text),240);
+}
+
+// Only the saved origin of a verified thread. Keep line breaks for the preview.
+export async function excerpt(open:OpenHarness,main:ConversationKey,key:ConversationKey,ctx:Context){
+  return open.durable.commit(async tx=>{
+    const {at}=await requireThread(tx,main,key);
+    const page=await tx.scanEntries({conversationId:conversationId(main),minEntryId:at,maxEntryId:at},1);
+    const entry=page.items[0];
+    const text=entry&&rawMessage(entry)?.trim();
+    if(!text||(text.length<180&&text.split('\n').length<=4))return '';
+    return clip(text,600);
+  },ctx);
 }
 
 // Entries are append-only. Cache the scanned tail separately from the last

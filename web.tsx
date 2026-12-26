@@ -12,6 +12,7 @@ import {Threads,type Source,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
 import {type en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
+import {Origin} from './origin.tsx';
 import {Inline,Rail,useSelection,useLanguage} from './inline.tsx';
 import {useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
 import styles from './threads.module.css';
@@ -126,7 +127,7 @@ function Browser({session,main,person}:Props){
         {item&&catalog.unread(item)&&<button onClick={()=>catalog.markRead(item)}>{t.read}</button>}
       </div>
       {item&&<Title key={item.conversation} item={item} t={t} generate={configure&&!item.manual?generate:undefined} rename={catalog.rename}/>}
-      <Conversation key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
+      <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
     </> : <div className={styles.list}>
       {picking ? <>
         <p>{t.pick}</p>
@@ -194,8 +195,8 @@ function Title({item,t,rename,generate}:{
   </form>;
 }
 
-function Conversation({session,conversation,main,person,item,refresh,markRead}:SessionPartProps & {
-  main:ConversationKey;person:string;refresh:()=>void;item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
+function Conversation({session,conversation,at,t,main,person,item,refresh,markRead}:SessionPartProps & {
+  at:ThreadInfo['at'];t:typeof en;main:ConversationKey;person:string;refresh:()=>void;item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
 }){
   const [shown,setShown]=useState(0);
   useEffect(()=>{
@@ -215,7 +216,9 @@ function Conversation({session,conversation,main,person,item,refresh,markRead}:S
   const stop=busy?can?.stop?.abort:undefined;
   useEffect(()=>{if(!busy)refresh()},[busy,refresh]);
   const composer=useRef<ComposerHandle>(null);
-  return <AttachDrop to={composer}><div className={styles.pane}>
+  const pane=useRef<HTMLDivElement>(null);
+  return <AttachDrop to={composer}><div ref={pane} className={styles.pane}>
+    <Origin pane={pane} session={session} conversation={conversation} at={at} t={t}/>
     <Transcript onShown={at=>setShown(at)} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
     {writes&&<TranscriptDock><Composer
       draft={session+'/'+conversation} where={{workspace:session,session,conversation}} ref={composer}

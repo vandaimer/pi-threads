@@ -6,7 +6,7 @@ import {HarnessPlugins,SessionHarness,SessionSettings} from '@earendil-works/pi-
 import {Threads} from './contract.ts';
 import {syncIdle} from './sync.ts';
 import {threadFor} from './fork.ts';
-import {listThreads,renameThread,sources,ThreadOrigin} from './index-worker.ts';
+import {excerpt,listThreads,renameThread,sources,ThreadOrigin} from './index-worker.ts';
 import {titleExtension,suggest} from './titles.ts';
 
 export default defineFacet((host,facet)=>{
@@ -46,6 +46,10 @@ export default defineFacet((host,facet)=>{
         const {open,main}=await resolve(ctx);
         await open.ready(ctx);
         return suggest(open,main,conversation,automatic,ctx);
+      },
+      async excerpt({conversation},ctx){
+        const {open,main}=await resolve(ctx);
+        return excerpt(open,main,conversation,ctx);
       },
       async list(_,ctx){
         const {open,main}=await resolve(ctx);

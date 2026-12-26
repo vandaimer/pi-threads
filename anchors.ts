@@ -1,6 +1,6 @@
 // Pi Roam 1.11 DOM adapter. No text matching or dependence on CSS class names.
 // Unrecognized host markup gets no control. The worker must revalidate every ID.
-export type Anchor={parent:HTMLElement;key:string;kind:'user'|'answer'|'rail'};
+export type Anchor={parent:HTMLElement;key:string;kind:'user'|'answer'|'rail'|'origin'};
 export type Slot=Anchor & {node:HTMLElement};
 
 export function messages(frame:HTMLElement,session:string,conversation:string):Anchor[]{

@@ -34,7 +34,7 @@ try {
   const {openNodeSqliteStorage}=await import(base+'/packages/durable/dist/storage/sqlite/node.js');
   const {inputDraft}=await import(root+'/dist/plugins/harness/contract.js');
   const {threadFor}=await import(plugin+'/fork.ts');
-  const {listThreads,renameThread,sources}=await import(plugin+'/index-worker.ts');
+  const {listThreads,renameThread,sources,excerpt}=await import(plugin+'/index-worker.ts');
   const {syncIdle}=await import(plugin+'/sync.ts');
   const {titleExtension,suggest}=await import(plugin+'/titles.ts');
   const registry=createRegistry();
@@ -61,6 +61,8 @@ try {
     assert.equal(id,again);
     assert.notEqual(id,generic.id);
     const key=String(id),thread=await h.conversation(id,ctx);
+    assert.equal(await excerpt(open,parent,key,ctx),'');
+    await assert.rejects(excerpt(open,parent,String(generic.id),ctx));
     const rename=title=>renameThread(open,parent,key,title,ctx);
     assert.deepEqual(await list(),[]);
     await assert.rejects(renameThread(open,parent,String(generic.id),'No',ctx));

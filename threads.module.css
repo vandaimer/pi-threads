@@ -29,3 +29,11 @@
 .notice { margin-inline:10px; padding:10px 12px; border-radius:10px; font-size:13px; line-height:1.45; display:grid; gap:5px; background:color-mix(in srgb,var(--semantic-color-text-link,currentColor) 8%,transparent); }
 .notice label { display:flex; align-items:center; gap:6px; font-weight:600; }
 .notice .bar { padding:2px 0 0; justify-content:flex-end; }
+.pane [data-row-key]:has(> [data-pi-threads-slot="origin"] > .origin) {
+  border-inline-start:2px solid var(--semantic-color-text-link,currentColor);
+  padding-inline-start:12px;
+}
+.pane [data-row-key]:has(> [data-pi-threads-slot="origin"] > .origin[data-compact="true"]) > :not([data-pi-threads-slot="origin"]) { display:none; }
+.excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; white-space:pre-line; }
+.origin button { color:var(--semantic-color-text-link,inherit); background:none; border:0; padding:5px 0; cursor:pointer; font:inherit; font-size:12px; }
+.origin button:hover { text-decoration:underline; }

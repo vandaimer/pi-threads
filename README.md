@@ -20,7 +20,7 @@ No separate application, launcher or API key is required. Only install code you 
 
 Alternatively, open **Threads** from the main composer or the side area's **+** menu, select **New thread**, and choose the source. This path also works if a layout lacks inline controls.
 
-Threads appear in the list after the first reply. The first message supplies a provisional title. **••• → Rename** changes it for the session. **View original** jumps to the source message.
+Threads appear in the list after the first reply. The first message supplies a provisional title. **••• → Rename** changes it for the session. Long source messages in a thread start as a three-line preview. **Show more** reveals the native message, and **Show less** restores the preview. **View original** jumps to the source message.
 
 The panel shows activity and reply counts, excluding the source and tool calls. The list refreshes periodically. An unread answer is marked read when Pi Roam reports it visible. You can also choose **Mark as read**.
 
