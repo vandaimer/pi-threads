@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.3]
+
+- Add Pi Threads under This Pi for owners and Your preferences for each person.
+- Share the existing browser-local language and automatic title settings between both views.
+- Remove the settings button and popover from the thread panel.
+
 ## [0.9.2]
 
 - Put thread navigation, title and actions on a single line. Move View original and Mark as read into the thread menu.

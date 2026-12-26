@@ -48,12 +48,6 @@
 .icon:hover,.icon[aria-expanded=true],.start:hover { color:inherit; background:color-mix(in srgb,currentColor 8%,transparent); }
 .icon:disabled { opacity:.45; cursor:default; }
 .toolbar .notice { order:1; flex-basis:100%; margin:6px 0 0; }
-.preferences { display:grid; gap:14px; width:min(310px,calc(100vw - 32px)); padding:16px; font-size:13px; }
-.preferences label { display:flex; justify-content:space-between; align-items:center; gap:12px; }
-.preferences select { color:inherit; background:transparent; border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:7px; padding:5px; font:inherit; }
-.preferences option { color:CanvasText; background:Canvas; }
-.preference { border-block-start:1px solid color-mix(in srgb,currentColor 12%,transparent); padding-block-start:12px; }
-.preference p { font-size:12px; line-height:1.5; opacity:.72; margin:5px 0 0; }
 .edit { flex:1; min-width:0; display:flex; align-items:center; flex-wrap:wrap; }
 .edit input { flex:1; min-width:0; font:inherit; color:inherit; background:transparent; border:1px solid color-mix(in srgb,currentColor 28%,transparent); border-radius:6px; padding:4px 6px; }
 .command { display:inline-flex; align-items:center; gap:9px; min-width:140px; }

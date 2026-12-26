@@ -77,6 +77,36 @@ try{
   phase='main conversation';
   await page.goto(link);
   await page.getByText('Coding',{exact:true}).first().click();
+  const language=page.locator('[data-pithreads-language]');
+  const automatic=page.locator('[data-pithreads-auto]');
+  const ownerRow=page.locator('[data-pithreads-settings]');
+  const group=page.locator('[data-things-this-pi]');
+  const personal=async()=>{
+    await page.locator('[data-account]').click();
+    await page.locator('[data-me-section="pi-threads"]').click();
+    await language.waitFor();
+  };
+  const closePersonal=async()=>{
+    await page.locator('[data-me-close]').click();
+    await language.waitFor({state:'detached'});
+  };
+  phase='native settings before first thread';
+  await page.locator('[data-coding-pi-settings]').click();
+  await group.locator('[data-pithreads-settings]').click();
+  await language.filter({hasText:'English'}).waitFor();
+  assert.equal(await automatic.getAttribute('aria-checked'),'true');
+  await language.click();
+  await page.locator('[data-pick-option="pt-BR"]').click();
+  await page.keyboard.press('Escape');
+  await language.waitFor({state:'detached'});
+  await personal();
+  await language.filter({hasText:'Português'}).waitFor();
+  await language.click();
+  await page.locator('[data-pick-option="en"]').click();
+  await closePersonal();
+  await ownerRow.filter({hasText:'English'}).waitFor();
+  await page.locator('[data-coding-pi-settings]').click();
+  phase='send main message';
   await send(editors.first(),'Example question'+' topic'.repeat(33));
   await slot('answer').click();
   phase='branch from answer';
@@ -88,6 +118,7 @@ try{
   const header=page.locator('[data-pi-threads-header]');
   assert.equal(await header.locator('select').count(),0);
   assert.equal(await header.getByText('View original').count(),0);
+  assert.equal(await header.getByRole('button').count(),2);
   const origin=page.locator('[data-pi-threads-slot="origin"]');
   const original=page.locator('[data-transcript]').last().locator('[data-transcript-answer="final"]').first();
   await origin.getByText('Show more').waitFor();
@@ -107,11 +138,10 @@ try{
   await send(editors.nth(1),'First branch');
   if(disableFirst){
     await slot('answer').filter({hasText:'2 replies'}).waitFor();
-    await button('Thread settings').click();
-    const toggle=page.getByLabel('Automatic AI titles',{exact:true});
-    assert.equal(await toggle.isChecked(),false);
+    await personal();
+    assert.equal(await automatic.getAttribute('aria-checked'),'false');
     assert.deepEqual(calls,['sample-a','sample-a']);
-    await button('Thread settings').click();
+    await closePersonal();
     await button('Thread options').click();
     await action('Generate AI title').click();
     await button('Confirm and generate').click();
@@ -122,8 +152,7 @@ try{
   await page.locator('button[aria-label="Model"]').first().click();
   phase='search models';
   await page.getByText('Search models',{exact:false}).first().waitFor();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Enter');
+  await page.getByRole('option').filter({hasText:'sample-b'}).click();
   phase='wait model B';
   await page.locator('button[aria-label="Model"]').filter({hasText:'sample-b'}).waitFor();
   await page.waitForTimeout(600);
@@ -133,13 +162,13 @@ try{
   await slot('answer').filter({hasText:'4 replies'}).waitFor();
   assert.deepEqual(calls,['sample-a','sample-a','sample-a','sample-b']);
   phase='open preferences';
-  await button('Thread settings').click();
-  if(!failTitle)await page.getByLabel('Automatic AI titles',{exact:true}).uncheck();
+  await personal();
+  if(!failTitle&&await automatic.getAttribute('aria-checked')==='true')await automatic.click();
   phase='language and human source';
-  await page.getByRole('combobox',{name:'Language'}).selectOption('pt-BR');
-  await page.keyboard.press('Escape');
-  await button('Configurações de threads').waitFor();
-  await page.getByRole('combobox',{name:'Idioma'}).waitFor({state:'hidden'});
+  await language.click();
+  await page.locator('[data-pick-option="pt-BR"]').click();
+  await closePersonal();
+  await button('Opções da thread').waitFor();
   assert.equal(await header.locator('select').count(),0);
   assert.ok((await header.boundingBox()).height<50);
   await slot('user').filter({hasText:'Responder em thread'}).click();
@@ -167,9 +196,9 @@ try{
   await slot('rail').filter({hasText:'Generated topic '+(beforeManual+1)}).waitFor();
   assert.equal(calls[beforeManual],'sample-b');
   if(failTitle){
-    await button('Configurações de threads').click();
-    await page.getByLabel('Títulos automáticos por IA',{exact:true}).uncheck();
-    await button('Configurações de threads').click();
+    await personal();
+    await automatic.click();
+    await closePersonal();
   }
   phase='return to answer branch';
   await slot('rail').filter({hasText:'Generated topic 3'}).click();
@@ -211,8 +240,10 @@ try{
   await slot('rail').filter({hasText:'Threads'}).first().click();
   await slot('rail').filter({hasText:'Renamed branch'}).click();
   await waitText(page.locator('[data-transcript]').last(),'Second message');
-  await button('Configurações de threads').click();
-  assert.equal(await page.getByLabel('Títulos automáticos por IA',{exact:true}).isChecked(),false);
+  await personal();
+  await language.filter({hasText:'Português'}).waitFor();
+  assert.equal(await automatic.getAttribute('aria-checked'),'false');
+  await closePersonal();
   phase='remove';
   cli('plugin','remove',plugin);
   await page.locator('[data-pi-threads-slot]').first().waitFor({state:'detached'});
@@ -223,7 +254,33 @@ try{
   await slot('rail').filter({hasText:'Renamed branch'}).waitFor();
   assert.equal(await slot('user').count(),1);
   assert.equal(await slot('answer').count(),1);
+  phase='settings after reinstall';
+  await page.locator('[data-coding-pi-settings]').click();
+  await ownerRow.click();
+  await language.filter({hasText:'Português'}).waitFor();
+  assert.equal(await automatic.getAttribute('aria-checked'),'false');
+  await page.keyboard.press('Escape');
+  await language.waitFor({state:'detached'});
+  const settingsUrl=page.url();
+  const pluginSwitch=page.getByRole('switch',{name:'Pi Threads',exact:true});
+  for(const on of [false,true]){
+    phase=on?'re-enable plugin':'disable plugin';
+    await page.locator('[data-chrome-plugins-row]').click();
+    await pluginSwitch.click();
+    await page.locator('[data-chrome-plugin][aria-checked="'+on+'"]').and(pluginSwitch).waitFor();
+    await page.goto(settingsUrl);
+    await group.waitFor();
+    if(on)await ownerRow.filter({hasText:'Português'}).waitFor();
+    else{
+      assert.equal(await ownerRow.count(),0);
+      await page.locator('[data-account]').click();
+      await page.locator('[data-me-section="preferences"]').waitFor();
+      assert.equal(await page.locator('[data-me-section="pi-threads"]').count(),0);
+      await closePersonal();
+    }
+  }
   assert.deepEqual(errors,[]);
+  console.log('OK: shared native settings, live language, disable, re-enable and retained preferences');
   if(failTitle)console.log('OK: manual recovery from failed automatic title');
   console.log('OK: title notice, '+(disableFirst?'immediate opt-out':'automatic generation')+', manual titles, real install, both compact origins, model change, localization, rename, cross-session navigation, removal and reinstall');
 }catch{

@@ -4,7 +4,7 @@ Follow up on a specific message without interrupting the main conversation. Pi T
 
 ## Install
 
-Requires **Pi Roam 1.11.0 or 1.12.0** with Coding, Sessions, Transcript, Mentions and Harness enabled. The Pi owner installs the plugin:
+Requires **Pi Roam 1.11.0 or 1.12.0** with Coding, Sessions, Transcript, Mentions, Harness and Preferences enabled. The Pi owner installs the plugin:
 
 1. Open **Settings → This Pi → Plugins**.
 2. Choose **Add plugin** and paste this repository's Git URL.
@@ -28,19 +28,21 @@ The panel shows activity and reply counts, excluding the source and tool calls. 
 
 Choose the provider, model and thinking level in the main conversation. For people with Configure permission, a send to an idle thread first synchronizes it to the main conversation's applied choice. Changes still propagating from the model picker may take another send. Active runs, compactions and queued work keep their current settings. Without Configure, sending uses the thread's current model.
 
-## Language and data
+## Pi Threads settings
 
-English is the default. Choose **⚙ → Language → Português (BR)** in thread settings to switch languages immediately. The selection, read markers and hints about which sessions have threads are stored in the browser per person. This does not change Pi Roam's own language or translate messages.
+Open your account and select **Your preferences → Pi Threads**. Pi owners can also open **Settings → This Pi → Pi Threads**. Both routes edit the same personal settings in this browser, not defaults for other people. You can use them before starting a conversation.
+
+Choose **Language → Português (BR)** to switch from English immediately. This does not change Pi Roam's own language or translate messages. The language, automatic title preference, read markers and hints about which sessions have threads are stored in the browser per person.
 
 Threads use the existing session and its permissions. They are not private from other session participants. Tool actions can affect the same files as the main conversation. Ordinary provider charges apply to replies.
 
 ### AI titles
 
-**Automatic titles are on by default for people with Configure access. This can incur additional charges.** Choose **Disable** on the first new thread before sending, or turn off **⚙ → Automatic AI titles**. The notice and preference are per person in this browser.
+**Automatic titles are on by default for people with Configure access. This can incur additional charges.** Choose **Disable** on the first new thread before sending, or turn off **Automatic AI titles** in Pi Threads settings. The notice and preference are per person in this browser.
 
 The first send in a new thread can trigger one extra request to the session model. It includes up to 240 characters each from the source and first human reply, not the full history. The model is asked for a short title in the language of that reply. The request uses no tools and adds no chat messages. Failures leave the provisional title in place without automatic retries.
 
-For a provisional title, **••• → Generate AI title** is available only when automatic naming is off or an attempt failed. Confirm to make a separate request. Once named by AI or by hand, a thread only offers **Rename**.
+For a provisional title, **••• → Generate AI title** is available only when automatic naming is off or an attempt failed. Confirm to make a separate request. Once named by AI or by hand, use **Rename** to change the title.
 
 ## Compatibility
 

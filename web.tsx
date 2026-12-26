@@ -2,7 +2,8 @@ import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {Mentions} from '@earendil-works/pi-roam/v1/mentions';
 import {AgentConversation} from '@earendil-works/pi-roam/v1/sessions';
-import {Popover,ArrowBackIcon,SettingsIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
+import {preferenceSection} from '@earendil-works/pi-roam/v1/web/preferences';
+import {PiSettings,ArrowBackIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
 import {composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
   TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
@@ -13,11 +14,12 @@ import {useThreads} from './catalog.tsx';
 import {type en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
 import {Origin} from './origin.tsx';
-import {Inline,Rail,useSelection,useLanguage} from './inline.tsx';
-import {useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
+import {PersonalSettings,PiSettingsRow} from './settings.tsx';
+import {Inline,Rail,useSelection} from './inline.tsx';
+import {useLanguage,useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
 import styles from './threads.module.css';
 
-const messages=threadsPlugin.messages({en:{title:'Threads'}});
+const messages=threadsPlugin.messages({en:{title:'Threads',preferences:'Pi Threads'}});
 const pane=plugin('pithreads.core').sidePart<undefined>('threads');
 const none=[] as const;
 const viewFields=['view'] as const;
@@ -45,7 +47,7 @@ function Panel({session}:SidePartProps<undefined>){
 }
 
 function Browser({session,main,person}:Props){
-  const [t,setLanguage]=useLanguage(person);
+  const [t]=useLanguage(person);
   const automatic=useAutoTitles(person);
   const [notice,setNotice]=useState(false);
   const [selected,select]=useState<Address>();
@@ -109,29 +111,6 @@ function Browser({session,main,person}:Props){
         <button className={styles.icon} aria-label={t.refresh} title={t.refresh}
           onClick={()=>{catalog.refresh();setBefore(0);reload(n=>n+1)}}><RefreshIcon/></button>
       </>}
-      <Popover.Root>
-        <Popover.Trigger className={styles.icon} aria-label={t.settings} title={t.settings}>
-          <SettingsIcon/>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Positioner align="end" sideOffset={5}>
-            <Popover.Popup aria-label={t.settings} className={styles.preferences} lang={t===ptBR?'pt-BR':'en'}>
-              <strong>{t.settings}</strong>
-              <label>{t.language}
-                <select aria-label={t.language} value={t===ptBR?'pt-BR':'en'} onChange={event=>setLanguage(event.target.value)}>
-                  <option value="en">English</option><option value="pt-BR">Português (BR)</option>
-                </select>
-              </label>
-              {configure&&<div className={styles.preference}>
-                <label>{t.autoTitles}<input type="checkbox" checked={automatic} onChange={event=>{
-                  setAutoTitles(person,event.currentTarget.checked);setNotice(false);
-                }}/></label>
-                <p>{t.autoDetail}</p>
-              </div>}
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
     </header>
     {configure&&automatic&&notice&&selected&&<div className={styles.notice} role="status">
       <strong>{t.autoNotice}</strong><span>{t.autoDetail}</span>
@@ -278,6 +257,8 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
 
 export default defineFacet((_host,self)=>{
   self.contribute(Translations,messages.translations);
+  self.contribute(PiSettings,[{slot:'this-pi',part:threadsPlugin.id('settings'),order:12,component:PiSettingsRow}]);
+  preferenceSection(self,{name:'pi-threads',title:messages.message('preferences'),icon:ChatBubbleIcon,component:PersonalSettings});
   self.contribute(CodingRailSections,[{slot:'header',order:75,part:'pithreads.core.tree',component:Rail}]);
   composerPart(self,{slot:'controls',part:'pithreads.core.open',component:Control});
   self.contribute(SessionParts,[

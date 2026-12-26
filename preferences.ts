@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from 'react';
+import {en,ptBR} from './strings.ts';
 
 // Preferences are per person on this browser, shared by every open session.
 const fallback=new Map<string,string>();
@@ -34,4 +35,10 @@ export function claimNotice(person:string){
   if(!enabled(person)||read(seenKey(person))==='seen')return false;
   write(seenKey(person),'seen');
   return true;
+}
+
+export function useLanguage(person:string){
+  const key='pithreads.core.language:'+person;
+  const t=useSyncExternalStore(subscribe,()=>read(key)==='pt-BR'?ptBR:en);
+  return [t,(value:string)=>write(key,value)] as const;
 }

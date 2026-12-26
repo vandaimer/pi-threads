@@ -5,7 +5,7 @@ import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Threads,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
 import {observe,sessions,messages,type Slot} from './anchors.ts';
-import {en,ptBR} from './strings.ts';
+import {useLanguage} from './preferences.ts';
 import styles from './threads.module.css';
 
 type Address=Pick<ThreadInfo,'conversation'|'at'>;
@@ -24,21 +24,6 @@ export function useSelection(session:SessionId,person:string){
   const key=selectionKey(session,area,person);
   return useSyncExternalStore(subscribe,()=>selections.get(key));
 }
-const languages=new Map<string,string>();
-export function useLanguage(person:string){
-  const key='pithreads.core.language:'+person;
-  const t=useSyncExternalStore(subscribe,()=>{
-    let value=languages.get(key);
-    try{value??=localStorage.getItem(key)??'en'}catch{/* storage unavailable */}
-    return value==='pt-BR'?ptBR:en;
-  });
-  return [t,(value:string)=>{
-    languages.set(key,value);
-    try{localStorage.setItem(key,value)}catch{/* in memory only */}
-    changed();
-  }] as const;
-}
-
 export function Inline({session,conversation,show}:{show:()=>void}&SessionPartProps){
   const host=useRef<HTMLSpanElement>(null);
   const [slots,setSlots]=useState<Slot[]>([]);
