@@ -128,8 +128,9 @@ export async function sources(open:OpenHarness,main:ConversationKey,before:numbe
     const page=await tx.scanEntries({conversationId:conversationId(main),order:'descending',
       ...(before ? {maxEntryId:(before-1) as EntryId} : {})},60);
     const items=page.items.flatMap(entry=>{
-      const text=message(entry);
-      return text===undefined ? [] : [{at:entry.id,assistant:entry.kind==='pi.assistant',text}];
+      // Preserve Markdown block boundaries in the source picker.
+      const text=rawMessage(entry);
+      return text===undefined ? [] : [{at:entry.id,assistant:entry.kind==='pi.assistant',text:clip(text.trim(),240)}];
     });
     return {items,next:page.next ? page.items.at(-1)?.id??0 : 0};
   },ctx);

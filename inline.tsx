@@ -1,12 +1,12 @@
 import {checkValue,SessionId} from '@earendil-works/pi-roam/v1';
-import {createPortal,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
-import {useSessionSide,type SessionPartProps} from '@earendil-works/pi-roam/v1/web/transcript';
+import {ChevronRightIcon,KeyboardArrowDownIcon,SubdirectoryArrowRightIcon,createPortal,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
+import {WorkingMark,useSessionSide,type SessionPartProps} from '@earendil-works/pi-roam/v1/web/transcript';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Threads,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
 import {observe,sessions,messages,type Slot} from './anchors.ts';
 import {useLanguage} from './preferences.ts';
-import styles from './threads.module.css';
+import styles from './inline.module.css';
 
 type Address=Pick<ThreadInfo,'conversation'|'at'>;
 type Open=(address:Address)=>void;
@@ -14,10 +14,26 @@ const empty=[] as const;
 const listeners=new Set<()=>void>();
 const subscribe=(cb:()=>void)=>{listeners.add(cb);return ()=>{listeners.delete(cb)}};
 const changed=()=>{for(const cb of listeners)cb()};
-const mounted=new Map<HTMLElement,{session:SessionId;person:string;open:Open}>();
+const mounted=new Map<HTMLElement,{session:SessionId;person:string;key:string;open:Open}>();
 const selections=new Map<string,Address>();
 let intent:{session:SessionId;person:string;address:Address;until:number}|undefined;
-function selectionKey(session:SessionId,area:string,person:string){return JSON.stringify([session,area,person])}
+function selectionKey(session:string,area:string,person:string){return JSON.stringify([session,area,person])}
+
+// A request can outlive the pane. Highlight only what its Browser actually displays.
+const visible=new Map<string,string>();
+export function useActiveThread(session:string,person:string,conversation:string|undefined){
+  const key=selectionKey(session,useSessionSide()?.area??'',person);
+  useEffect(()=>{
+    if(!conversation)return;
+    visible.set(key,conversation);changed();
+    return ()=>{visible.delete(key);changed()};
+  },[key,conversation]);
+}
+
+function Working({label}:{label:string}){
+  const name=label.replace(/^ · /,'');
+  return <span role="img" title={name} aria-label={name} className={styles.working}><WorkingMark working/></span>;
+}
 
 export function useSelection(session:SessionId,person:string){
   const area=useSessionSide()?.area??'';
@@ -42,7 +58,7 @@ export function Inline({session,conversation,show}:{show:()=>void}&SessionPartPr
     const open=(address:Address)=>{
       selections.set(key,{at:address.at,conversation:address.conversation});changed();showRef.current();
     };
-    mounted.set(frame,{session,person,open});changed();
+    mounted.set(frame,{session,person,key,open});changed();
     if(intent?.session===session&&intent.person===person&&intent.until>Date.now()){
       const pending=intent;intent=undefined;open(pending.address);
     }
@@ -65,8 +81,11 @@ export function Inline({session,conversation,show}:{show:()=>void}&SessionPartPr
         if(!send)return;
         const result=await action.run(ctx=>send.branch({parent:conversation,at},ctx));
         if(result.kind==='done'&&mounted.get(frame)===target)target.open({at,conversation:result.value});
-      }}>↳ {row?<>{row.count} {row.count===1?t.reply:t.replies}{row.busy&&t.busy}
-      {catalog.unread(row)&&<strong> · {t.unread}</strong>}</>:t.respond}</button>,node,key+':'+i);
+      }}><SubdirectoryArrowRightIcon aria-hidden/>
+      <span>{row?<>{row.count} {row.count===1?t.reply:t.replies}
+        {catalog.unread(row)&&<strong> · {t.unread}</strong>}</>:t.respond}</span>
+      {row?.busy&&<Working label={t.busy}/>}
+    </button>,node,key+':'+i);
   })}</>;
 }
 
@@ -84,6 +103,7 @@ export function Rail(){
 function Tree({session,parent}:{session:SessionId;parent:HTMLElement}){
   const me=useMe(),person=me?.kind==='person'?me.person:undefined;
   const current=useSyncExternalStore(subscribe,()=>[...mounted.values()].find(m=>m.session===session&&m.person===person));
+  const selected=useSyncExternalStore(subscribe,()=>current&&visible.get(current.key));
   const [fold,setFold]=useState<boolean>();
   const expanded=fold??!!current;
   const catalog=useThreads(session,!!current||expanded);
@@ -103,18 +123,26 @@ function Tree({session,parent}:{session:SessionId;parent:HTMLElement}){
     }catch{/* No persistent hints without browser storage. */}
   },[active,hint,catalog.items.length,catalog.loading,catalog.error]);
   if(!person||(!catalog.items.length&&remembered!==hint))return null;
+  const dot=<strong role="img" className={styles.dot} title={t.unread} aria-label={t.unread}/>;
   return <div className={styles.tree}>
-    <button aria-expanded={expanded} onClick={()=>setFold(!expanded)}>{expanded?'▾':'▸'} Threads{catalog.items.length?' · '+catalog.items.length:''}
-      {!expanded&&catalog.items.some(catalog.unread)&&<strong aria-label={t.unread}> ●</strong>}
+    <button type="button" aria-expanded={expanded} onClick={()=>setFold(!expanded)}>
+      {expanded?<KeyboardArrowDownIcon aria-hidden/>:<ChevronRightIcon aria-hidden/>}
+      <span className={styles.name}>Threads{catalog.items.length?' · '+catalog.items.length:''}</span>
+      {!expanded&&catalog.items.some(catalog.unread)&&dot}
     </button>
-    {expanded&&catalog.loading&&<small>{t.loading}</small>}
-    {expanded&&catalog.error&&<button onClick={catalog.refresh}>{t.refresh}</button>}
-    {expanded&&catalog.items.map(item=><button key={item.conversation} onClick={()=>{
+    {expanded&&catalog.loading&&<small role="status"><WorkingMark working/> {t.loading}</small>}
+    {expanded&&catalog.error&&<button type="button" onClick={catalog.refresh}>{t.refresh}</button>}
+    {expanded&&catalog.items.map(item=><button type="button" key={item.conversation}
+      title={item.title} aria-current={selected===item.conversation?'page':undefined} onClick={()=>{
       if(current)return current.open(item);
       const link=parent.querySelector<HTMLAnchorElement>('a[data-coding-row]');
       if(link?.dataset.codingRow!==session||parent.dataset.codingItem!==session)return;
       intent={session,person,address:{at:item.at,conversation:item.conversation},until:Date.now()+5000};
       link.click();
-    }}>{item.title}{item.busy&&t.busy}{catalog.unread(item)&&<strong aria-label={t.unread}> ●</strong>}</button>)}
+    }}>
+      <span className={styles.name}>{item.title}</span>
+      {item.busy&&<Working label={t.busy}/>}
+      {catalog.unread(item)&&dot}
+    </button>)}
   </div>;
 }

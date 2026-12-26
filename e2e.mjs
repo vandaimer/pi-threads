@@ -50,7 +50,7 @@ const provider=http.createServer(async(req,res)=>{
     res.end('data: [DONE]\n\n');
     return;
   }
-  write({role:'assistant',content:title?'Generated topic '+calls.length:'Synthetic reply '+calls.length+(calls.length===1?' sample'.repeat(60):'')});
+  write({role:'assistant',content:title?'Generated topic '+calls.length:'Synthetic reply '+calls.length+(calls.length===1?' **bold** [label](https://example.invalid/)\n### Heading\n'+' sample'.repeat(60):'')});
   write({},'stop');
   res.end('data: [DONE]\n\n');
 });
@@ -132,6 +132,9 @@ try{
   const origin=page.locator('[data-pi-threads-slot="origin"]');
   const original=page.locator('[data-transcript]').last().locator('[data-transcript-answer="final"]').first();
   await origin.getByText('Show more').waitFor();
+  const preview=await origin.locator('[dir=auto]').innerText();
+  assert.match(preview,/bold label/);
+  assert.doesNotMatch(preview,/\*\*|###|example\.invalid/);
   assert.equal(await original.isVisible(),false);
   assert.equal(await page.locator('[data-transcript]').last().locator('[data-transcript-user]:visible').count(),0);
   assert.ok(await origin.locator('[dir=auto]').evaluate(node=>{
@@ -243,9 +246,22 @@ try{
   await button('Opções da thread').click();
   await action('Renomear').click();
   const field=page.locator('input[maxlength="120"]').last();
+  const focusedOptions=()=>header.locator('button:focus[aria-label="Opções da thread"]').waitFor();
+  await field.fill('Unsaved draft');
+  await field.press('Control+a');
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.deepEqual(await field.evaluate(el=>[document.activeElement===el,el.value,el.selectionStart,el.selectionEnd]),[true,'Unsaved draft',0,13]);
+  await field.press('Escape');
+  await focusedOptions();
+  await page.emulateMedia({colorScheme:'light'});
+  await button('Opções da thread').click();
+  await action('Renomear').click();
   await field.fill('Renamed branch');
   await field.press('Enter');
   await slot('rail').filter({hasText:'Renamed branch'}).waitFor();
+  await focusedOptions();
+  await page.locator('[aria-current=page][title="Renamed branch"]').waitFor();
   phase='manual title menu';
   await button('Opções da thread').click();
   await action('Renomear').waitFor();

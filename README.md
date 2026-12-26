@@ -11,7 +11,7 @@ Pi Threads is an independent plugin for [Pi Roam](https://pi.dev/roam). Branch f
   <img src="docs/screenshots/overview-light.png" alt="Pi Roam with two threads in the sidebar, a search API rollout plan in the main chat, and a conversation about rollback thresholds on the right." width="100%">
 </picture>
 
-*The rollout plan stays in the middle. On the right, Pi answers questions about rolling back. The blue dot on the left marks another thread with an unread reply.*
+*The rollout plan stays in the middle. On the right, Pi answers questions about rolling back. The sidebar highlights the open thread. A blue dot marks an unread reply in another thread.*
 
 ## Install
 
@@ -80,7 +80,7 @@ Choose <strong>••• → View original</strong> to jump to the message in th
 
 The reply count includes your follow-ups and Pi's answers, not the source or tool calls. An answer is marked read when Pi Roam reports it visible. You can also choose **••• → Mark as read**.
 
-*Screenshots show Pi Threads 0.9.4 running in Pi Roam 1.12.0 with a simulated model and fictional messages. [Light preview](docs/screenshots/overview-light.png) · [Dark preview](docs/screenshots/overview-dark.png)*
+*Screenshots show Pi Threads 0.9.5 running in Pi Roam 1.12.0 with a simulated model and fictional messages. [Light preview](docs/screenshots/overview-light.png) · [Dark preview](docs/screenshots/overview-dark.png)*
 
 ## How context works
 
@@ -121,8 +121,8 @@ Choose the provider, model and thinking level in the main conversation. With Con
 
 ## Compatibility
 
-- **Pi Roam:** 1.11.0 or 1.12.0, with Coding, Sessions, Transcript, Mentions, Harness and Preferences enabled. The 0.9.4 walkthrough was tested on 1.12.0.
+- **Pi Roam:** 1.11.0 or 1.12.0, with Coding, Sessions, Transcript, Mentions, Harness and Preferences enabled. The 0.9.5 walkthrough was tested on 1.12.0.
 - **If inline controls are missing:** Open **Threads** from the main composer or the side area's **+** menu, select **New thread**, then choose the source. Inline controls depend on Pi Roam's message and session markup. Inactive sessions are discovered when opened.
 - **Removal:** Disable or remove Pi Threads in the plugin manager. Its controls disappear without modifying Pi Roam files. Conversation history and browser preferences, including read markers and session hints, are preserved.
 
-[Contributing and tests](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Contributing and tests](CONTRIBUTING.md) · [Design guidelines](DESIGN.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

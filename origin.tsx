@@ -4,7 +4,9 @@ import type {SessionId} from '@earendil-works/pi-roam/v1';
 import {Threads,type ThreadInfo} from './contract.ts';
 import {observe,type Slot,type Anchor} from './anchors.ts';
 import type {en} from './strings.ts';
-import styles from './threads.module.css';
+import {Button} from '@earendil-works/elanor-react';
+import {originText} from './origin-text.ts';
+import styles from './origin.module.css';
 
 const none=[] as const;
 type Props=Pick<ThreadInfo,'conversation'|'at'> & {
@@ -24,7 +26,7 @@ export function Origin({pane,session,conversation,at,t}:Props){
     if(!read)return;
     let active=true;
     void overlap(ctx=>read.excerpt({conversation},ctx)).then(result=>{
-      if(active&&result.kind==='done')setText(result.value);
+      if(active&&result.kind==='done')setText(originText(result.value));
     });
     return ()=>{active=false};
   },[read,conversation,overlap]);
@@ -43,8 +45,8 @@ export function Origin({pane,session,conversation,at,t}:Props){
   if(!read||!text||!slot)return null;
   return createPortal(<div className={styles.origin} data-compact={!expanded}>
     {!expanded&&<div className={styles.excerpt} dir="auto">{text}</div>}
-    <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+    <Button type="button" density="compact" hierarchy="tertiary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
       {expanded?t.collapse:t.expand}
-    </button>
+    </Button>
   </div>,slot.node);
 }

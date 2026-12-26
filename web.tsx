@@ -1,21 +1,23 @@
+import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {Mentions} from '@earendil-works/pi-roam/v1/mentions';
 import {AgentConversation} from '@earendil-works/pi-roam/v1/sessions';
 import {preferenceSection} from '@earendil-works/pi-roam/v1/web/preferences';
-import {PiSettings,ArrowBackIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
+import {PiSettings,ErrorLine,ArrowBackIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
 import {composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
-  TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
-import {useEffect,useRef,useState} from 'react';
+  WorkingMark,TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {threadsPlugin} from './plugin.ts';
 import {Threads,type Source,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
-import {type en,ptBR} from './strings.ts';
+import {en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
+import {originText} from './origin-text.ts';
 import {Origin} from './origin.tsx';
 import {PersonalSettings,PiSettingsRow} from './settings.tsx';
-import {Inline,Rail,useSelection} from './inline.tsx';
+import {Inline,Rail,useSelection,useActiveThread} from './inline.tsx';
 import {useLanguage,useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
 import styles from './threads.module.css';
 
@@ -35,13 +37,21 @@ function Header(props:SessionPartProps){
   const main=useMainConversation(props.session);
   const side=useSessionSide();
   if(!side||main.kind!=='ready'||main.main!==props.conversation)return null;
-  return <><Inline {...props} show={()=>side.open(pane)}/><button type="button" className={styles.trigger} onClick={()=>side.open(pane)}>Threads</button></>;
+  return <><Inline {...props} show={()=>side.open(pane)}/><Button hierarchy="tertiary" density="compact" iconStart={<ChatBubbleIcon/>} onClick={()=>side.open(pane)}>Threads</Button></>;
+}
+
+function Loading({label}:{label:string}){
+  return <div className={styles.status} role="status"><WorkingMark working/>{label}</div>;
 }
 
 function Panel({session}:SidePartProps<undefined>){
   const main=useMainConversation(session);
   const me=useMe();
-  if(main.kind!=='ready'||me?.kind!=='person')return null;
+  const [t]=useLanguage(me?.kind==='person'?me.person:'');
+  if(main.kind==='loading'||!me)return <Loading label={t.loading}/>;
+  if(main.kind!=='ready'||me.kind!=='person')return <div className={styles.status} role="status">
+    {me.kind!=='person'?t.person:t.main}
+  </div>;
   return <Browser key={JSON.stringify([session,main.main,me.person])}
     session={session} main={main.main} person={me.person}/>;
 }
@@ -51,6 +61,7 @@ function Browser({session,main,person}:Props){
   const automatic=useAutoTitles(person);
   const [notice,setNotice]=useState(false);
   const [selected,select]=useState<Address>();
+  useActiveThread(session,person,selected?.conversation);
   const [picking,setPicking]=useState(false);
   const requested=useSelection(session,person);
   useEffect(()=>{if(requested){select(requested);setPicking(false)}},[requested]);
@@ -58,7 +69,9 @@ function Browser({session,main,person}:Props){
   const [page,setPage]=useState<{items:readonly Source[];next:number}>();
   const [tick,reload]=useState(0);
   const catalog=useThreads(session);
-  const hold=useHeld(Threads,{session},none);
+  const [retake,setRetake]=useState(false);
+  useEffect(()=>{if(retake)setRetake(false)},[retake]);
+  const hold=useHeld(Threads,retake?undefined:{session},none);
   const can=hold.kind==='ready'?hold.held.can:undefined;
   const read=can?.read,send=can?.send;
   const load=useAction(read),branch=useAction(send);
@@ -67,7 +80,7 @@ function Browser({session,main,person}:Props){
     let active=true;
     setPage(undefined);
     void load.overlap(ctx=>read.sources({before},ctx)).then(result=>{
-      if(active && result.kind==='done')setPage(result.value);
+      if(active && result.kind==='done')setPage({...result.value,items:result.value.items.map(source=>({...source,text:originText(source.text,240)}))});
     });
     return ()=>{active=false};
   },[picking,read,before,tick,load.overlap]);
@@ -92,57 +105,65 @@ function Browser({session,main,person}:Props){
     catalog.refresh();
     return result.kind==='done'&&result.value;
   }
-  const error=catalog.error || (picking && (load.error||branch.error));
+  const unavailable=hold.kind==='unavailable'||hold.kind==='failed'||(hold.kind==='ready'&&!read);
+  const error=unavailable?(hold.kind==='ready'?t.denied:t.unavailable):
+    catalog.error===en.denied?t.denied:catalog.error===en.unavailable?t.unavailable:
+    catalog.error || (picking && (load.error||branch.error));
   return <div className={styles.pane} lang={t===ptBR?'pt-BR':'en'}>
     <header className={styles.toolbar} data-pi-threads-header="">
-      {(selected||picking)&&<button className={styles.icon} aria-label={t.back} title={t.back}
+      {(selected||picking)&&<IconButton aria-label={t.back} title={t.back}
         disabled={branch.pending} onClick={()=>{select(undefined);setPicking(false);catalog.refresh()}}>
         <ArrowBackIcon/>
-      </button>}
+      </IconButton>}
       {selected&&read?<Title key={selected.conversation} item={item} t={t}
         session={session} main={main} at={selected.at}
         mark={item&&catalog.unread(item)?()=>catalog.markRead(item):undefined}
         generate={configure&&item?.unnamed&&(!automatic||item.titleFailed)?generate:undefined}
         rename={catalog.rename}/> : <>
         {picking?<strong className={styles.threadTitle}>{t.newThread}</strong>:
-          send&&<button className={styles.start} onClick={()=>{setBefore(0);setPicking(true)}}>
-            <AddIcon/>{t.newThread}
-          </button>}
-        <button className={styles.icon} aria-label={t.refresh} title={t.refresh}
-          onClick={()=>{catalog.refresh();setBefore(0);reload(n=>n+1)}}><RefreshIcon/></button>
+          send&&read&&<Button hierarchy="tertiary" density="compact" iconStart={<AddIcon/>} onClick={()=>{setBefore(0);setPicking(true)}}>
+            {t.newThread}
+          </Button>}
+        <IconButton className={styles.refresh} aria-label={t.refresh} title={t.refresh}
+          onClick={()=>{if(unavailable)setRetake(true);catalog.refresh();setBefore(0);reload(n=>n+1)}}><RefreshIcon/></IconButton>
       </>}
     </header>
     {configure&&automatic&&notice&&selected&&<div className={styles.notice} role="status">
-      <strong>{t.autoNotice}</strong><span>{t.autoDetail}</span>
+      <strong><AutoAwesomeIcon/>{t.autoNotice}</strong><span>{t.autoDetail}</span>
       <div className={styles.bar}>
-        <button onClick={()=>{setAutoTitles(person,false);setNotice(false)}}>{t.disable}</button>
-        <button className={styles.primary} onClick={()=>setNotice(false)}>{t.gotIt}</button>
+        <Button density="compact" hierarchy="tertiary" onClick={()=>{setAutoTitles(person,false);setNotice(false)}}>{t.disable}</Button>
+        <Button density="compact" hierarchy="secondary" onClick={()=>setNotice(false)}>{t.gotIt}</Button>
       </div>
     </div>}
-    {error&&<div role="alert">{error}</div>}
-    {selected&&read ? <>
+    {error&&<div className={styles.error}><ErrorLine text={error}/></div>}
+    {!read ? !error&&<Loading label={t.loading}/> : selected ?
       <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
-    </> : <div className={styles.list}>
+    : <div className={styles.list}>
       {picking ? <>
-        <p>{t.pick}</p>
-        {!page&&!error&&<p>{t.loading}</p>}
-        {page&&!page.items.length&&<p>{t.noMessages}</p>}
+        <div className={styles.prompt}>{t.pick}</div>
+        {!page&&!error&&<Loading label={t.loading}/>}
+        {page&&!page.items.length&&<div className={styles.status} role="status">{t.noMessages}</div>}
         {page?.items.map(source=>{
           const existing=catalog.items.find(row=>row.at===source.at);
-          return <button className={styles.row} key={source.at} disabled={branch.pending||!send}
+          return <Button hierarchy="tertiary" className={styles.row} key={source.at} disabled={branch.pending||!send}
             onClick={()=>existing?open(existing):void choose(source.at)}>
             <small>{source.assistant?t.agent:t.user} · #{source.at}{existing?' · '+existing.title:''}</small>
-            <span dir="auto">{source.text||t.attachment}</span>
-          </button>;
+            <span className={styles.preview} dir="auto">{source.text||t.attachment}</span>
+          </Button>;
         })}
-        {!!page?.next&&<button disabled={branch.pending} onClick={()=>setBefore(page.next)}>{t.older}</button>}
+        {!!page?.next&&<Button hierarchy="secondary" density="compact" disabled={branch.pending} onClick={()=>setBefore(page.next)}>{t.older}</Button>}
       </> : <>
-        {!catalog.items.length&&!error&&<p>{catalog.loading?t.loading:t.empty}</p>}
-        {catalog.items.map(row=><button key={row.conversation} className={styles.row} onClick={()=>open(row)}>
+        {!catalog.items.length&&!error&&(catalog.loading?<Loading label={t.loading}/>:<EmptyState.Root role="status">
+          <EmptyState.Body><EmptyState.Copy>
+            <EmptyState.Title level={3}>{t.noReplies}</EmptyState.Title>
+            {send&&<EmptyState.Description>{t.empty}</EmptyState.Description>}
+          </EmptyState.Copy></EmptyState.Body>
+        </EmptyState.Root>)}
+        {catalog.items.map(row=><Button hierarchy="tertiary" key={row.conversation} className={styles.row} onClick={()=>open(row)}>
           <span dir="auto">{row.title}</span>
-          <small>{row.count} {row.count===1?t.reply:t.replies}{row.busy&&t.busy}
+          <small>{row.count} {row.count===1?t.reply:t.replies}{row.busy&&<span role="img" aria-label={t.busy.replace(/^ · /,'')}><WorkingMark working/></span>}
             {catalog.unread(row)&&<strong> · {t.unread}</strong>}</small>
-        </button>)}
+        </Button>)}
       </>}
     </div>}
   </div>;
@@ -156,57 +177,70 @@ function Title({item,t,rename,generate,session,main,at,mark}:{
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState(false);
   const [confirm,setConfirm]=useState(false);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const restore=useRef(false);
+  function closeEditor(){
+    restore.current=true;
+    setDraft(undefined);
+    setConfirm(false);
+  }
+  useLayoutEffect(()=>{
+    if(restore.current&&!saving){
+      restore.current=false;
+      trigger.current?.focus();
+    }
+  },[draft,confirm,saving]);
   if(draft===undefined||!rename||!item)return <>
     <strong className={styles.threadTitle} dir="auto" title={item?.title}>{item?.title||t.newThread}</strong>
     <Menu.Root>
-      <Menu.Trigger className={styles.icon} aria-label={t.options} title={t.options} disabled={saving}>
+      <Menu.Trigger ref={trigger} render={<IconButton/>} aria-label={t.options} title={t.options} disabled={saving}>
         <MoreHorizIcon/>
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4}>
-          <Menu.Popup>
+          <Menu.Popup finalFocus={()=>!confirm}>
             <TranscriptEntryLink session={session} conversation={main} entry={at}>
-              {href=><Menu.LinkItem href={href}><span className={styles.command}><ReplyIcon/>{t.source}</span></Menu.LinkItem>}
+              {href=><Menu.LinkItem href={href} icon={<ReplyIcon/>}>{t.source}</Menu.LinkItem>}
             </TranscriptEntryLink>
-            {mark&&<Menu.Item onClick={mark}><span className={styles.command}><CheckIcon/>{t.read}</span></Menu.Item>}
-            {item&&rename&&<Menu.Item onClick={()=>{setDraft(item.title);setConfirm(false);setError(false)}}>
-              <span className={styles.command}><EditIcon/>{t.rename}</span>
+            {mark&&<Menu.Item icon={<CheckIcon/>} onClick={mark}>{t.read}</Menu.Item>}
+            {item&&rename&&<Menu.Item icon={<EditIcon/>} onClick={()=>{setDraft(item.title);setConfirm(false);setError(false)}}>
+              {t.rename}
             </Menu.Item>}
-            {generate&&<Menu.Item onClick={()=>{setConfirm(true);setError(false)}}>
-              <span className={styles.command}><AutoAwesomeIcon/>{t.generate}</span>
+            {generate&&<Menu.Item icon={<AutoAwesomeIcon/>} onClick={()=>{setConfirm(true);setError(false)}}>
+              {t.generate}
             </Menu.Item>}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
     {confirm&&generate&&<div className={styles.notice} onKeyDown={e=>{
-      if(e.key==='Escape'&&!saving){setConfirm(false);e.stopPropagation()}
+      if(e.key==='Escape'&&!saving){closeEditor();e.stopPropagation()}
     }}>
       <span>{t.confirmTitle}</span>
       <div className={styles.bar}>
-        <button autoFocus disabled={saving} onClick={()=>setConfirm(false)}>{t.cancel}</button>
-        <button disabled={saving} onClick={async()=>{
+        <Button hierarchy="tertiary" density="compact" autoFocus disabled={saving} onClick={closeEditor}>{t.cancel}</Button>
+        <Button hierarchy="primary" density="compact" pending={saving} onClick={async()=>{
           setSaving(true);setError(false);
-          try{if(await generate())setConfirm(false);else setError(true)}
+          try{if(await generate())closeEditor();else setError(true)}
           catch{setError(true)}finally{setSaving(false)}
-        }}>{saving?t.generating:t.confirm}</button>
+        }}>{saving?t.generating:t.confirm}</Button>
       </div>
-      {error&&<span role="alert">{t.failedTitle}</span>}
+      {error&&<span className={styles.error} role="alert">{t.failedTitle}</span>}
     </div>}
   </>;
   return <form className={styles.edit} onKeyDown={event=>{
-    if(event.key==='Escape'&&!saving){event.stopPropagation();setDraft(undefined)}
+    if(event.key==='Escape'&&!event.nativeEvent.isComposing&&!saving){event.stopPropagation();closeEditor()}
   }} onSubmit={async event=>{
     event.preventDefault();
     if(saving||!draft.trim())return;
     setSaving(true);
-    try{await rename(item.conversation,draft.trim());setDraft(undefined)}
+    try{await rename(item.conversation,draft.trim());closeEditor()}
     catch{setError(true)}finally{setSaving(false)}
   }}>
-    <input aria-label={t.title} autoFocus value={draft} maxLength={120} disabled={saving} onChange={e=>setDraft(e.target.value)}/>
-    <button className={styles.icon} aria-label={saving?t.saving:t.save} title={t.save} disabled={saving||!draft.trim()}><CheckIcon/></button>
-    <button className={styles.icon} aria-label={t.cancel} title={t.cancel} type="button" disabled={saving} onClick={()=>setDraft(undefined)}><CloseIcon/></button>
-    {error&&<span role="alert">{t.updateError}</span>}
+    <Input aria-label={t.title} autoFocus value={draft} maxLength={120} disabled={saving} onValueChange={value=>{setDraft(value);setError(false)}}/>
+    <IconButton type="submit" aria-label={saving?t.saving:t.save} title={t.save} disabled={saving||!draft.trim()}><CheckIcon/></IconButton>
+    <IconButton aria-label={t.cancel} title={t.cancel} type="button" disabled={saving} onClick={closeEditor}><CloseIcon/></IconButton>
+    {error&&<span className={styles.error} role="alert">{t.updateError}</span>}
   </form>;
 }
 
@@ -233,7 +267,8 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
   useEffect(()=>{if(!busy)refresh()},[busy,refresh]);
   const composer=useRef<ComposerHandle>(null);
   const pane=useRef<HTMLDivElement>(null);
-  return <AttachDrop to={composer}><div ref={pane} className={styles.pane}>
+  if(feed.kind==='unavailable'||feed.kind==='failed')return <div className={styles.error} role="alert">{t.missing}</div>;
+  return <AttachDrop to={composer}><div ref={pane} data-pi-threads-conversation="" className={styles.pane}>
     <Origin pane={pane} session={session} conversation={conversation} at={at} t={t}/>
     <Transcript onShown={at=>setShown(at)} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
     {writes&&<TranscriptDock><Composer

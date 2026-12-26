@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.5]
+
+- Use native Elanor controls and Pi Roam activity, loading and error indicators.
+- Highlight the open thread, keep unread dots visible and expose full titles on hover.
+- Show clean, three-line Markdown text previews in the thread and source picker.
+- Restore keyboard focus after renaming or cancelling and test theme changes during editing.
+
 ## [0.9.4]
 
 - Start a thread at its selected message in both the panel and the model context.
