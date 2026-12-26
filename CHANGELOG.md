@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.4]
+
+- Start a thread at its selected message in both the panel and the model context.
+- Guide the agent to read relevant earlier messages on demand through existing Pi Roam tools.
+- Keep thread replies and main history intact when updating older threads on an idle send.
+
 ## [0.9.3]
 
 - Add Pi Threads under This Pi for owners and Your preferences for each person.

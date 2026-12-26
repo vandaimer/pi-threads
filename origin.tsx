@@ -30,7 +30,7 @@ export function Origin({pane,session,conversation,at,t}:Props){
   },[read,conversation,overlap]);
   useEffect(()=>{
     const root=pane.current;
-    if(!root||!read||!text)return;
+    if(!root||!read)return;
     function scan():Anchor[]{
       const parent=root!.querySelector<HTMLElement>('[data-row-key][data-scroll-anchor="entry:'+at+'"]');
       if(!parent||parent.closest<HTMLElement>('[data-transcript]')?.dataset.transcript!==conversation)return [];
@@ -38,7 +38,7 @@ export function Origin({pane,session,conversation,at,t}:Props){
       return [{parent,key:String(at),kind:'origin'}];
     }
     return observe(root,scan,setSlots);
-  },[pane,conversation,at,read,text]);
+  },[pane,conversation,at,read]);
   const slot=slots[0];
   if(!read||!text||!slot)return null;
   return createPortal(<div className={styles.origin} data-compact={!expanded}>

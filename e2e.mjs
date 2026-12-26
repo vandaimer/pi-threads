@@ -20,6 +20,7 @@ function cli(...args){
   return result.stdout;
 }
 const calls=[];
+const requests=[];
 let failed=false;
 const failTitle=process.env.FAIL_TITLE==='1';
 const provider=http.createServer(async(req,res)=>{
@@ -27,6 +28,7 @@ const provider=http.createServer(async(req,res)=>{
   for await(const part of req)body+=part;
   const {model}=JSON.parse(body||'{}');
   const title=body.includes('word thread title');
+  if(!title)requests.push(JSON.parse(body));
   if(title&&failTitle&&!failed&&body.includes('Other branch')){
     failed=true;
     calls.push(model);
@@ -40,6 +42,14 @@ const provider=http.createServer(async(req,res)=>{
     id:'test'+calls.length,object:'chat.completion.chunk',created:Math.floor(Date.now()/1000),model,
     choices:[{index:0,delta,finish_reason}]
   })+'\n\n');
+  if(!title&&body.includes('Check earlier context')&&requests.at(-1).messages.at(-1).role==='user'){
+    const code='return await tools.pi__context__tools__read({mode:"tail",count:6})';
+    write({role:'assistant',tool_calls:[{index:0,id:'call_history',type:'function',
+      function:{name:'codemode',arguments:JSON.stringify({code})}}]});
+    write({},'tool_calls');
+    res.end('data: [DONE]\n\n');
+    return;
+  }
   write({role:'assistant',content:title?'Generated topic '+calls.length:'Synthetic reply '+calls.length+(calls.length===1?' sample'.repeat(60):'')});
   write({},'stop');
   res.end('data: [DONE]\n\n');
@@ -123,6 +133,7 @@ try{
   const original=page.locator('[data-transcript]').last().locator('[data-transcript-answer="final"]').first();
   await origin.getByText('Show more').waitFor();
   assert.equal(await original.isVisible(),false);
+  assert.equal(await page.locator('[data-transcript]').last().locator('[data-transcript-user]:visible').count(),0);
   assert.ok(await origin.locator('[dir=auto]').evaluate(node=>{
     const height=parseFloat(getComputedStyle(node).lineHeight);
     return node.scrollHeight>node.clientHeight&&node.clientHeight<=Math.ceil(3*height);
@@ -148,6 +159,12 @@ try{
   }
   await slot('rail').filter({hasText:'Generated topic 3'}).waitFor();
   await slot('answer').filter({hasText:'2 replies'}).waitFor();
+  phase='request context';
+  const branchBody=JSON.stringify(requests[1].messages);
+  assert.ok(branchBody.includes('This is a side thread')&&branchBody.includes('pi__context__tools__read'));
+  assert.ok(branchBody.includes('Synthetic reply 1')&&branchBody.includes('First branch'));
+  assert.ok(!branchBody.includes('Example question'));
+  assert.ok(!JSON.stringify(requests[0].messages).includes('This is a side thread'));
   phase='model switch';
   await page.locator('button[aria-label="Model"]').first().click();
   phase='search models';
@@ -161,6 +178,8 @@ try{
   phase='second reply';
   await slot('answer').filter({hasText:'4 replies'}).waitFor();
   assert.deepEqual(calls,['sample-a','sample-a','sample-a','sample-b']);
+  assert.ok(!JSON.stringify(requests[2].messages).includes('Example question'));
+  assert.ok(JSON.stringify(requests[2].messages).includes('First branch'));
   phase='open preferences';
   await personal();
   if(!failTitle&&await automatic.getAttribute('aria-checked')==='true')await automatic.click();
@@ -204,6 +223,16 @@ try{
   await slot('rail').filter({hasText:'Generated topic 3'}).click();
   await waitText(page.locator('[data-transcript]').last(),'Second message');
   await origin.getByText('Mostrar mais').waitFor();
+  phase='on-demand context';
+  const start=requests.length;
+  await send(editors.nth(1),'Check earlier context');
+  await slot('answer').filter({hasText:'6 respostas'}).waitFor();
+  assert.equal(requests.length,start+2);
+  assert.ok(!JSON.stringify(requests[start].messages).includes('Example question'));
+  const quoted=requests[start+1].messages.find(m=>m.role==='tool');
+  assert.ok(quoted&&JSON.stringify(quoted).includes('Example question'));
+  assert.ok(!JSON.stringify(quoted).includes('Other branch'));
+  console.log('OK: focused provider payload, earlier context only after native read');
   phase='rename';
   await button('Opções da thread').click();
   await action('Renomear').waitFor();

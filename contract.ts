@@ -13,16 +13,17 @@ export const ThreadInfo=obj({
 export type ThreadInfo=Static<typeof ThreadInfo>;
 
 export const Threads=threads.remote('threads',{
-  version:5, params:{session:SessionId},hostAddress:({session})=>Session({session}),
+  version:6, params:{session:SessionId},hostAddress:({session})=>Session({session}),
   admission:obj({}),state:{},
   methods:{
     excerpt:method(obj({conversation:ConversationKey}),str({max:600})),
     list:method(obj({}),arr(ThreadInfo)),
     branch:method(obj({parent:ConversationKey,at:entry}),ConversationKey),
+    prepare:method(obj({conversation:ConversationKey})),
     sync:method(obj({parent:ConversationKey,conversation:ConversationKey}),bool()),
     suggest:method(obj({conversation:ConversationKey,automatic:bool()}),bool()),
     rename:method(obj({conversation:ConversationKey,title:str({min:1,max:120})})),
     sources:method(obj({before:int({min:0})}),obj({items:arr(Source),next:int({min:0})})),
   },
-  ticks:{read:{gives:['list','sources','excerpt']},send:{gives:['branch','rename']},configure:{gives:['sync','suggest']}}
+  ticks:{read:{gives:['list','sources','excerpt']},send:{gives:['branch','rename','prepare']},configure:{gives:['sync','suggest']}}
 });

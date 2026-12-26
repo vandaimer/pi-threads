@@ -14,7 +14,7 @@ Use a topic branch and describe the behavior change and checks you ran. Never in
 With the same distribution, provide Playwright and Chromium (optionally specify their paths in `PLAYWRIGHT_ENTRY` and `CHROMIUM`). Neither is a plugin dependency.
 
 - `npm run test:browser` exercises the plugin's React controls on synthetic host DOM, including repeated messages, streaming and teardown.
-- `npm run test:e2e` starts a temporary Pi and a loopback-only fake provider. It installs the plugin from a disposable folder and drives Chromium through branching, model selection, language, renaming, session navigation and removal/reinstallation. Run on a test machine without inherited device policies. The temporary server still runs as the current OS user.
+- `npm run test:e2e` starts a temporary Pi and a loopback-only fake provider. It installs the plugin from a disposable folder and drives Chromium through branching, provider context isolation, a native history read, model selection, language, renaming, session navigation and removal/reinstallation. Run on a test machine without inherited device policies. The temporary server still runs as the current OS user.
 
 ## Architecture: self-contained and reversible
 

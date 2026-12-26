@@ -5,12 +5,13 @@ import {admitBySessionAccess} from '@earendil-works/pi-roam/v1/worker';
 import {HarnessPlugins,SessionHarness,SessionSettings} from '@earendil-works/pi-roam/v1/worker/harness';
 import {Threads} from './contract.ts';
 import {syncIdle} from './sync.ts';
+import {contextExtension,focus} from './context.ts';
 import {threadFor} from './fork.ts';
-import {excerpt,listThreads,renameThread,sources,ThreadOrigin} from './index-worker.ts';
+import {excerpt,listThreads,renameThread,sources,ThreadOrigin,requireThread} from './index-worker.ts';
 import {titleExtension,suggest} from './titles.ts';
 
 export default defineFacet((host,facet)=>{
-  facet.contribute(HarnessPlugins,[titleExtension]);
+  facet.contribute(HarnessPlugins,[titleExtension,contextExtension]);
   host.serve(Threads,(_params,principal,_admitted,self)=>{
     const harness=self.registry(SessionHarness), settings=self.registry(SessionSettings);
     async function resolve(ctx:Context){
@@ -26,6 +27,14 @@ export default defineFacet((host,facet)=>{
         if(main!==parent)throw invalid('args',t.main);
         return conversationKey(await open.durable.commit(tx=>threadFor(tx,conversationId(main),at),ctx));
       },
+      async prepare({conversation},ctx){
+        const {open,main}=await resolve(ctx);
+        await open.ready(ctx);
+        await open.durable.commit(async tx=>{
+          const {id,at}=await requireThread(tx,main,conversation);
+          await focus(tx,id,at);
+        },ctx);
+      },
       async sync({parent,conversation},ctx){
         const {open}=await resolve(ctx);
         await open.ready(ctx);
@@ -35,7 +44,7 @@ export default defineFacet((host,facet)=>{
           const id=conversationId(conversation);
           if(!Number.isSafeInteger(id)||!await tx.conversation(id))throw invalid('args',t.missing);
           const marker=await tx.doc(ThreadOrigin,id);
-          const first=(await tx.latestEntryId(id)??0)<=marker.at;
+          const first=(await tx.latestEntryId(id)??0)<=(marker.initial??marker.at);
           return {first,result:await syncIdle(tx,conversationId(main),id)};
         },ctx);
         if(result==='unrelated')throw invalid('args',t.missing);

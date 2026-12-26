@@ -52,3 +52,7 @@
 .edit input { flex:1; min-width:0; font:inherit; color:inherit; background:transparent; border:1px solid color-mix(in srgb,currentColor 28%,transparent); border-radius:6px; padding:4px 6px; }
 .command { display:inline-flex; align-items:center; gap:9px; min-width:140px; }
 .command svg { flex:none; width:17px; height:17px; opacity:.8; }
+
+/* The host keeps the original rows for history reads. Scope the visual cut to
+   the mounted origin inside our side transcript, even for short messages. */
+.pane [data-row-key]:has(~ [data-row-key] > [data-pi-threads-slot="origin"]) { display:none; }

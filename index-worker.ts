@@ -7,7 +7,7 @@ import type {OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
 import type {ThreadInfo} from './contract.ts';
 
 // Never adopt other forks, even at the same entry.
-export const ThreadOrigin = defineDoc<{thread:number;parent:number;at:number}>({
+export const ThreadOrigin = defineDoc<{thread:number;parent:number;at:number;boundary?:number;initial?:number}>({
   kind:'pithreads.core.origin',version:1,scope:'conversation',history:'latest',fork:'initial',
   initial:()=>({thread:0,parent:0,at:0}),checkpointWhen:()=>true,
 });

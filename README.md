@@ -1,6 +1,6 @@
 # Pi Threads
 
-Follow up on a specific message without interrupting the main conversation. Pi Threads adds a side panel to Pi Roam sessions. Each thread starts with the history up to the selected message. Later replies stay in their own conversation.
+Follow up on a specific message without interrupting the main conversation. Pi Threads adds a side panel to Pi Roam sessions. Each thread starts with the selected message, not the entire earlier conversation. Later replies stay in their own conversation.
 
 ## Install
 
@@ -23,6 +23,14 @@ Alternatively, open **Threads** from the main composer or the side area's **+** 
 Threads appear in the list after the first reply. The first message supplies a provisional title. **••• → Rename** changes it for the session. Long source messages in a thread start as a three-line preview. **Show more** reveals the native message, and **Show less** restores the preview. **••• → View original** jumps to the source message. The back arrow returns to the thread list.
 
 The panel shows activity and reply counts, excluding the source and tool calls. The list refreshes periodically. An unread answer is marked read when Pi Roam reports it visible. You can also choose **••• → Mark as read**.
+
+## Context on demand
+
+The side panel starts at the selected message. The model receives that message and the thread's own turns, along with normal session instructions and tools. Expanding a long source only changes the display. The main conversation is not modified.
+
+Earlier messages are still stored. Ask, for example, “Check the main conversation for the reason we chose this approach.” The agent is instructed to consult relevant earlier messages when asked or when essential information is missing. This uses Pi Roam's existing history reader through Code Mode, subject to its availability and permissions. If unavailable, the agent is asked to request the missing detail. Retrieval is a model decision, not an automatic import. Retrieved material can remain in the thread and count toward usage.
+
+A thread can look back through its original branch point, not into later main messages or sibling threads. This is a context boundary, not a privacy boundary. For older threads, the next idle send applies the boundary without dropping thread replies. Running or queued work is left alone. Existing compactions and handoffs that already start later are not rewound, and prior summaries or replies can still contain earlier details.
 
 ## Model selection
 

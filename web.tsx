@@ -227,7 +227,8 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
   const busy=view?.docs?.['pi.live']?.run!==undefined;
   const configure=threads.kind==='ready'?threads.held.can.configure:undefined;
   const title=useAction(configure);
-  const writes=sender!==undefined&&threads.kind==='ready'&&!!threads.held.can.send;
+  const sending=threads.kind==='ready'?threads.held.can.send:undefined;
+  const writes=sender!==undefined&&!!sending;
   const stop=busy?can?.stop?.abort:undefined;
   useEffect(()=>{if(!busy)refresh()},[busy,refresh]);
   const composer=useRef<ComposerHandle>(null);
@@ -241,6 +242,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
       stop={stop?(ctx=>stop({},ctx)):undefined}
       send={async(parts,{whenBusy},ctx)=>{
         const requestId=uuidv7();
+        await sending.prepare({conversation},ctx);
         const first=configure&&await configure.sync({parent:main,conversation},ctx);
         ctx.abortSignal?.throwIfAborted();
         const result=await sender.submit({parts:[...parts],whenBusy,to:'agent',requestId},ctx);

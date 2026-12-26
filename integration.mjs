@@ -26,7 +26,7 @@ try {
   await builtFacet('.','web',WEB_MODULES,ctx);
   console.log('OK: source preview, worker and web facets');
   const plugin=join(tmp,'source');
-  for(const name of ['titles.ts','sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
+  for(const name of ['context.ts','titles.ts','sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
     cpSync(name,join(plugin,name));
   }
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
@@ -34,11 +34,13 @@ try {
   const {openNodeSqliteStorage}=await import(base+'/packages/durable/dist/storage/sqlite/node.js');
   const {inputDraft}=await import(root+'/dist/plugins/harness/contract.js');
   const {threadFor}=await import(plugin+'/fork.ts');
-  const {listThreads,renameThread,sources,excerpt}=await import(plugin+'/index-worker.ts');
+  const {listThreads,renameThread,sources,excerpt,ThreadOrigin}=await import(plugin+'/index-worker.ts');
   const {syncIdle}=await import(plugin+'/sync.ts');
   const {titleExtension,suggest}=await import(plugin+'/titles.ts');
   const registry=createRegistry();
   registry.install(titleExtension);
+  const {contextExtension,focus}=await import(plugin+'/context.ts');
+  registry.install(contextExtension);
   const requests=[];
   const gate=Promise.withResolvers();
   const answer={role:'assistant',content:[{type:'thinking',thinking:'PRIVATE'},{type:'text',text:'Answer'}],timestamp:Date.now(),api:'fixture',provider:'local',model:'A',stopReason:'stop',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
@@ -63,6 +65,11 @@ try {
     const key=String(id),thread=await h.conversation(id,ctx);
     assert.equal(await excerpt(open,parent,key,ctx),'');
     await assert.rejects(excerpt(open,parent,String(generic.id),ctx));
+    const seed=await thread.context(ctx);
+    assert.equal(seed.head.head,at);
+    assert.equal(seed.messages.length,1);
+    assert.ok(JSON.stringify(seed.messages).includes('Root'));
+    assert.ok(!JSON.stringify(seed.messages).includes('PRIVATE CHAT'));
     const rename=title=>renameThread(open,parent,key,title,ctx);
     assert.deepEqual(await list(),[]);
     await assert.rejects(renameThread(open,parent,String(generic.id),'No',ctx));
@@ -119,6 +126,10 @@ try {
     await rename('  New\n title ');
     const second=await branch(await h.commit(tx=>tx.latestEntryId(main.id),ctx));
     const other=await h.conversation(second,ctx);
+    const quoted=await other.context(ctx);
+    assert.equal(quoted.messages.length,1);
+    assert.ok(JSON.stringify(quoted.messages).includes('Answer'));
+    assert.ok(!/Root|PRIVATE/.test(JSON.stringify(quoted.messages)));
     await (await other.submit(draft('x'.repeat(400)),ctx)).wait(ctx);
     assert.equal((await list())[0].title,'x'.repeat(72));
     const started=Promise.withResolvers(),pending=Promise.withResolvers();
@@ -166,6 +177,50 @@ try {
     assert.equal(await open.durable.commit(tx=>syncIdle(tx,main.id,id),ctx),'updated');
     assert.equal((await restored.agent(ctx)).thinkingLevel,(await original.agent(ctx)).thinkingLevel);
     assert.equal((await restored.agent(ctx)).model.modelId,'A');
+    // Simulate a pre-0.9.4 thread. Its own messages must survive a one-time cut.
+    const db=open.durable;
+    const write=async text=>{
+      const input=draft(text);
+      return db.commit(tx=>tx.appendEntry(main.id,{...input.entry,
+        model:[{role:'user',timestamp:Date.now(),content:input.content}]}),ctx);
+    };
+    const earlier=await write('Earlier discussion');
+    const chosen=await write('Chosen message');
+    await write('Later discussion');
+    const old=await original.fork(chosen.id,{ownership:{kind:'ownerless'}},ctx);
+    await db.commit(async tx=>{
+      Object.assign(await tx.doc(ThreadOrigin,old.id),{thread:old.id,parent:main.id,at:chosen.id});
+    },ctx);
+    await (await old.submit(draft('Old thread reply'),ctx)).wait(ctx);
+    const before=JSON.stringify((await old.context(ctx)).messages);
+    assert.ok(before.includes('Earlier discussion'));
+    const prepare=()=>db.commit(tx=>focus(tx,old.id,chosen.id),ctx);
+    await prepare();
+    const cut=await old.context(ctx);
+    assert.equal(cut.head.head,chosen.id);
+    assert.ok(!JSON.stringify(cut.messages).includes('Earlier discussion'));
+    assert.ok(JSON.stringify(cut.messages).includes('Chosen message'));
+    assert.ok(JSON.stringify(cut.messages).includes('Old thread reply'));
+    await prepare();
+    assert.equal((await old.context(ctx)).head.id,cut.head.id);
+    await (await old.submit(draft('New thread reply'),ctx)).wait(ctx);
+    assert.equal((await list()).find(row=>row.conversation===String(old.id)).count,4);
+    assert.ok(!JSON.stringify((await old.context(ctx)).messages).includes('Earlier discussion'));
+    assert.ok(JSON.stringify((await original.context(ctx)).messages).includes('Earlier discussion'));
+    const fresh=await db.commit(tx=>threadFor(tx,main.id,earlier.id),ctx);
+    assert.notEqual(fresh,old.id);
+    const focused=await db.conversation(fresh,ctx);
+    const actual=JSON.stringify((await focused.context(ctx)).messages);
+    assert.ok(actual.includes('Earlier discussion')&&!/Chosen message|PRIVATE CHAT|Later discussion|Root/.test(actual));
+    const reset=await original.fork(chosen.id,{ownership:{kind:'ownerless'}},ctx);
+    await db.commit(async tx=>{
+      Object.assign(await tx.doc(ThreadOrigin,reset.id),{thread:reset.id,parent:main.id,at:chosen.id});
+    },ctx);
+    await reset.reset('Keep this handoff',ctx);
+    const saved=await reset.context(ctx);
+    await db.commit(tx=>focus(tx,reset.id,chosen.id),ctx);
+    assert.deepEqual(await reset.context(ctx),saved);
+    console.log('OK: both source roles, no earlier history, one-time upgrade preserving thread replies and main context');
     console.log('OK: queued work retained old model; idle sync returned to A and cleared thinking');
     console.log('OK: index, pagination, busy status, ordering, fork and inheritance exclusions, clean excerpts, titles and SQLite reopen.');
   } finally {gate.resolve();await open.durable.close(ctx)}

@@ -1,3 +1,4 @@
+import {focus} from './context.ts';
 import {ThreadOrigin} from './index-worker.ts';
 import {t} from './strings.ts';
 import type {Tx, ConversationId, EntryId, Cursor} from '@earendil-works/pi-durable';
@@ -23,5 +24,6 @@ export async function threadFor(tx: Tx, main: ConversationId, at: EntryId) {
   } while (cursor);
   const child = await tx.forkConversation(main,at,{ownership:{kind:'ownerless'}});
   Object.assign(await tx.doc(ThreadOrigin,child.id), {thread:child.id, parent:main, at});
+  await focus(tx,child.id,at,root);
   return child.id;
 }
