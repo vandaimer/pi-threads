@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Standardize source and test formatting with pinned Prettier and check it in CI.
+
 - Separate panel navigation, thread list rendering and message selection. Exercise keyboard navigation and source refresh in wide and narrow layouts.
 
 - Group feature registrations by permission and remove the catalog import cycle. Reject runtime cycles without exceptions.
