@@ -1,4 +1,4 @@
-export const en={
+export const en = {
   contextLabel: "Context",
   emptyOrigin: "No main messages at start",
   oneOrigin: "1 main message at start",
@@ -12,7 +12,7 @@ export const en={
   isolation: "Compaction here affects only this thread.",
   meterUnavailable: "Context unavailable.",
 };
-export const ptBR:typeof en={
+export const ptBR: typeof en = {
   contextLabel: "Contexto",
   emptyOrigin: "Início sem mensagens do principal",
   oneOrigin: "Início com 1 mensagem do principal",
@@ -22,7 +22,8 @@ export const ptBR:typeof en={
   threadChat: "Mensagens da thread",
   toolResults: "Resultados de ferramentas",
   systemContext: "Instruções e ferramentas",
-  estimateNote: "As estimativas por categoria podem não somar o total. Consultas ao histórico contam como resultados de ferramentas.",
+  estimateNote:
+    "As estimativas por categoria podem não somar o total. Consultas ao histórico contam como resultados de ferramentas.",
   isolation: "A compactação desta thread não afeta o chat principal.",
   meterUnavailable: "Contexto indisponível.",
 };

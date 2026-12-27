@@ -1,8 +1,10 @@
 .dot {
-  flex:none;
-  inline-size:7px;
-  block-size:7px;
-  border-radius:50%;
-  background:var(--semantic-color-icon-information);
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--semantic-color-icon-information);
 }
-.listLabel { color:var(--semantic-color-text-link); }
+.listLabel {
+  color: var(--semantic-color-text-link);
+}

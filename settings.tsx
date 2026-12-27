@@ -1,45 +1,68 @@
-import {useState} from 'react';
-import {ChatBubbleIcon,PickRow,RowList,RowNote,RowSheet,ValueRow,useMe} from '@earendil-works/pi-roam/v1/web';
-import {useLanguage} from './preferences.ts';
-import {ThreadSettings} from './features-web.tsx';
-import {ptBR} from './strings.ts';
+import { useState } from "react";
+import { ChatBubbleIcon, PickRow, RowList, RowNote, RowSheet, ValueRow, useMe } from "@earendil-works/pi-roam/v1/web";
+import { useLanguage } from "./preferences.ts";
+import { ThreadSettings } from "./features-web.tsx";
+import { ptBR } from "./strings.ts";
 
-const languages=[
-  {value:'en',label:'English'},
-  {value:'pt-BR',label:'Português (BR)'},
+const languages = [
+  { value: "en", label: "English" },
+  { value: "pt-BR", label: "Português (BR)" },
 ] as const;
 
 // Both routes edit the current person's browser preferences, never Pi-wide policy.
-function Fields({person}:{person:string}){
-  const [t,setLanguage]=useLanguage(person);
-  return <RowList>
-    <PickRow data={{'data-pithreads-language':''}} label={t.language}
-      options={languages} value={t===ptBR?'pt-BR':'en'} onPick={setLanguage}/>
-    {ThreadSettings&&<ThreadSettings person={person}/>}
-  </RowList>;
+function Fields({ person }: { person: string }) {
+  const [t, setLanguage] = useLanguage(person);
+  return (
+    <RowList>
+      <PickRow
+        data={{ "data-pithreads-language": "" }}
+        label={t.language}
+        options={languages}
+        value={t === ptBR ? "pt-BR" : "en"}
+        onPick={setLanguage}
+      />
+      {ThreadSettings && <ThreadSettings person={person} />}
+    </RowList>
+  );
 }
 
-export function PersonalSettings(){
-  const me=useMe();
-  const [t]=useLanguage(me?.kind==='person'?me.person:'');
-  if(me?.kind!=='person')return null;
-  return <>
-    <Fields person={me.person}/>
-    <RowNote>{t.scope}</RowNote>
-  </>;
+export function PersonalSettings() {
+  const me = useMe();
+  const [t] = useLanguage(me?.kind === "person" ? me.person : "");
+  if (me?.kind !== "person") return null;
+  return (
+    <>
+      <Fields person={me.person} />
+      <RowNote>{t.scope}</RowNote>
+    </>
+  );
 }
 
-export function PiSettingsRow(){
-  const me=useMe();
-  const [open,setOpen]=useState(false);
-  const [t]=useLanguage(me?.kind==='person'?me.person:'');
-  if(me?.kind!=='person')return null;
-  return <>
-    <ValueRow Icon={ChatBubbleIcon} label="Pi Threads" data={{'data-pithreads-settings':''}}
-      value={t===ptBR?languages[1].label:languages[0].label} onChoose={()=>setOpen(true)}/>
-    {open&&<RowSheet title="Pi Threads" Icon={ChatBubbleIcon} data={{'data-pithreads-sheet':''}}
-      line={t.scope} onClose={()=>setOpen(false)}>
-      {()=> <Fields person={me.person}/>}
-    </RowSheet>}
-  </>;
+export function PiSettingsRow() {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const [t] = useLanguage(me?.kind === "person" ? me.person : "");
+  if (me?.kind !== "person") return null;
+  return (
+    <>
+      <ValueRow
+        Icon={ChatBubbleIcon}
+        label="Pi Threads"
+        data={{ "data-pithreads-settings": "" }}
+        value={t === ptBR ? languages[1].label : languages[0].label}
+        onChoose={() => setOpen(true)}
+      />
+      {open && (
+        <RowSheet
+          title="Pi Threads"
+          Icon={ChatBubbleIcon}
+          data={{ "data-pithreads-sheet": "" }}
+          line={t.scope}
+          onClose={() => setOpen(false)}
+        >
+          {() => <Fields person={me.person} />}
+        </RowSheet>
+      )}
+    </>
+  );
 }
