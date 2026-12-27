@@ -1,4 +1,4 @@
-# Pi Threads
+# <img src="docs/brand/mark.svg" width="32" height="32" alt=""> Pi Threads
 
 **Ask Pi a side question without losing your place in the main conversation.**
 
@@ -84,6 +84,8 @@ The reply count includes your follow-ups and Pi's answers, not the source or too
 
 ## How context works
 
+![A side thread branches from the selected message. Later main chat messages stay on the original path.](docs/brand/context.svg)
+
 | What you do | What Pi sees |
 | --- | --- |
 | Start a thread | The selected message, your follow-up, and the session's usual instructions and tools. |
@@ -91,7 +93,14 @@ The reply count includes your follow-ups and Pi's answers, not the source or too
 | Expand the source | No change to model context. This only changes the display. |
 | Ask about an earlier decision | Pi can read relevant messages from before the branch point, if the session allows it. |
 
-For example, try **“Check the main conversation for why we chose a 5% canary.”** Pi is instructed to consult earlier messages when asked or when essential information is missing. It uses Pi Roam's history reader through Code Mode. If those tools are unavailable, Pi is asked to request the missing detail rather than guess. Retrieved material can remain in the thread and count toward usage.
+Need more context? Ask Pi: **“Check the main chat. Why did we start with 5% of traffic?”** Pi can look up earlier messages on request or when essential information is missing.
+
+<details>
+<summary>History access and usage</summary>
+
+Pi uses Pi Roam's history reader through Code Mode. If those tools are unavailable, Pi is instructed to ask for the missing detail rather than guess. Retrieved material can remain in the thread and count toward usage.
+
+</details>
 
 **Threads share session permissions.** They are visible to other session participants. Tools can affect the same files as the main chat. A separate conversation is not a private sandbox.
 
