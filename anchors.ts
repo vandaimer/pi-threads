@@ -1,6 +1,6 @@
 // Pi Roam 1.11 DOM adapter. No text matching or dependence on CSS class names.
 // Unrecognized host markup gets no control. The worker must revalidate every ID.
-export type Anchor={parent:HTMLElement;key:string;kind:'user'|'answer'|'rail'|'origin'};
+export type Anchor={existingOnly?:boolean;parent:HTMLElement;key:string;kind:'user'|'answer'|'rail'|'origin'};
 export type Slot=Anchor & {node:HTMLElement};
 
 export function messages(frame:HTMLElement,session:string,conversation:string):Anchor[]{
@@ -13,7 +13,7 @@ export function messages(frame:HTMLElement,session:string,conversation:string):A
     if(!match||!Number.isSafeInteger(Number(match[1])))continue;
     const user=parent.querySelector('[data-transcript-user="own"],[data-transcript-user="person"]');
     const answer=parent.querySelector('[data-transcript-answer="final"]');
-    if(parent.querySelector('[data-thread-task]'))anchors.push({parent,key:match[1],kind:'user'});
+    if(parent.querySelector('[data-thread-anchor="existing"]'))anchors.push({parent,key:match[1],kind:'user',existingOnly:true});
     else if(user&&parent.dataset.rowKey==='e:'+match[1])anchors.push({parent,key:match[1],kind:'user'});
     else if(answer&&!user)anchors.push({parent,key:match[1],kind:'answer'});
   }
@@ -41,7 +41,7 @@ export function observe(root:HTMLElement,scan:()=>Anchor[],publish:(slots:Slot[]
     let changed=false;
     for(const [parent,slot] of slots){
       const target=wanted.get(parent);
-      if(target?.key===slot.key&&target.kind===slot.kind&&slot.node.parentElement===parent)continue;
+      if(target?.key===slot.key&&target.kind===slot.kind&&target.existingOnly===slot.existingOnly&&slot.node.parentElement===parent)continue;
       slot.node.remove();slots.delete(parent);changed=true;
     }
     for(const [parent,anchor] of wanted){
@@ -58,7 +58,7 @@ export function observe(root:HTMLElement,scan:()=>Anchor[],publish:(slots:Slot[]
     frame=requestAnimationFrame(refresh);
   });
   observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:[
-    'data-transcript','data-scroll-anchor','data-row-key','data-transcript-user','data-transcript-answer',
+    'data-thread-anchor','data-transcript','data-scroll-anchor','data-row-key','data-transcript-user','data-transcript-answer',
     'data-coding-session','data-coding-item','data-coding-item-of','data-coding-row'
   ]});
   refresh();

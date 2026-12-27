@@ -1,4 +1,4 @@
-import {ThreadControl,TaskRow,type Task} from './features/send-to-thread/web.tsx';
+import {useComposerAction} from './features-web.tsx';
 import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
@@ -7,7 +7,7 @@ import {AgentConversation} from '@earendil-works/pi-roam/v1/sessions';
 import {preferenceSection} from '@earendil-works/pi-roam/v1/web/preferences';
 import {PiSettings,ErrorLine,ArrowBackIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
-import {entryRenderer,composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
+import {entryRenderer,type EntryRendererProps,composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
   WorkingMark,TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {threadsPlugin} from './plugin.ts';
@@ -29,6 +29,30 @@ const none=[] as const;
 const viewFields=['view'] as const;
 type Address=Pick<ThreadInfo,'conversation'|'at'>;
 type Props={session:SessionId;main:ConversationKey;person:string};
+
+// Task entries outlive the optional action that created them.
+type Task={text:string;main:string;author:{name:string}};
+function TaskRow({entry,conversation}:EntryRendererProps<Task>){
+  const task=entry.data;
+  if(task.main!==conversation)return <span hidden/>;
+  return <div className={styles.task} data-thread-task="" data-thread-anchor="existing" dir="auto"><strong>{task.author.name}</strong>{task.text}</div>;
+}
+
+function ThreadControl({show,...props}:SessionPartProps & {show:()=>void}){
+  const me=useMe();
+  const [t]=useLanguage(me?.kind==='person'?me.person:'');
+  const action=useComposerAction(props);
+  return <><Button hierarchy="tertiary" density="compact" type="button" data-thread-control=""
+    data-thread-send={action?.active?'':undefined} title={action?.active?action.title:t.openThreads}
+    iconStart={action?.active?action.icon:<ChatBubbleIcon/>}
+    disabled={action?.pending} onClick={action?.active?action.submit:show}>
+    <span className={styles.labels}>
+      <span aria-hidden={!!action?.active}>Threads</span>
+      {action&&<span aria-hidden={!action.active}>{action.label}</span>}
+    </span>
+  </Button>
+    {action?.error&&<span role="alert">{action.error}</span>}</>;
+}
 
 function Control({where}:ComposerButtonProps){
   return where.session&&where.conversation
