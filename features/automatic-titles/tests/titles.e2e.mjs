@@ -7,13 +7,15 @@ const failTitle=process.env.FAIL_TITLE==='1';
 const disableFirst=process.env.DISABLE_FIRST==='1';
 const automatic=page=>page.locator('[data-pithreads-auto]');
 
-export function auxiliary(body,n){
+// The title and reply can reach the simulated provider in either order.
+const firstTitle='Generated first topic',otherTitle='Generated other topic';
+export function auxiliary(body){
   if(!body.includes('word thread title'))return;
   if(failTitle&&!failed&&body.includes('Other branch')){
     failed=true;
     return {error:'Simulated title failure'};
   }
-  return {content:'Generated topic '+n};
+  return {content:body.includes('Other branch')?otherTitle:firstTitle};
 }
 
 export async function initialSettings({page}){
@@ -33,7 +35,7 @@ export async function afterFirst({page,slot,calls,personal,closePersonal,button,
     await action('Generate AI title').click();
     await button('Confirm and generate').click();
   }
-  await slot('rail').filter({hasText:'Generated topic 3'}).waitFor();
+  await slot('rail').filter({hasText:firstTitle}).waitFor();
 }
 export async function secondSettings({page,calls}){
   assert.equal(calls.length,4);
@@ -50,7 +52,7 @@ export async function afterOther({page,slot,calls,personal,closePersonal,button,
   await button('Opções da thread').click();
   await action('Gerar título com IA').click();
   await button('Confirmar e gerar').click();
-  await slot('rail').filter({hasText:'Generated topic '+(beforeManual+1)}).waitFor();
+  await slot('rail').filter({hasText:otherTitle}).waitFor();
   assert.equal(calls[beforeManual],'sample-b');
   if(failTitle){
     await personal();
@@ -70,5 +72,5 @@ export async function retainedSettings({page,reinstalled}){
 
 export default async function({slot}){
   // The generated name of the human branch must survive even without this feature.
-  return async()=>{await slot('rail').filter({hasText:failTitle?'Generated topic 7':'Generated topic 6'}).waitFor()};
+  return async()=>{await slot('rail').filter({hasText:otherTitle}).waitFor()};
 }
