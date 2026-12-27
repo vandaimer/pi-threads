@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separate panel navigation, thread list rendering and message selection. Exercise keyboard navigation and source refresh in wide and narrow layouts.
+
 - Group feature registrations by permission and remove the catalog import cycle. Reject runtime cycles without exceptions.
 
 - Determine first sends in core, independently of Model Sync. Ignore metadata before the first user input and find that input across pages for title generation. Update the remote contract to v11 without changing stored history.
