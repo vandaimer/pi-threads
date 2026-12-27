@@ -134,23 +134,7 @@ try{
   assert.equal(await header.locator('select').count(),0);
   assert.equal(await header.getByText('View original').count(),0);
   assert.equal(await header.getByRole('button').count(),2);
-  const origin=page.locator('[data-pi-threads-slot="origin"]');
-  const original=page.locator('[data-transcript]').last().locator('[data-transcript-answer="final"]').first();
-  await origin.getByText('Show more').waitFor();
-  const preview=await origin.locator('[dir=auto]').innerText();
-  assert.match(preview,/bold label/);
-  assert.doesNotMatch(preview,/\*\*|###|example\.invalid/);
-  assert.equal(await original.isVisible(),false);
-  assert.equal(await page.locator('[data-transcript]').last().locator('[data-transcript-user]:visible').count(),0);
-  assert.ok(await origin.locator('[dir=auto]').evaluate(node=>{
-    const height=parseFloat(getComputedStyle(node).lineHeight);
-    return node.scrollHeight>node.clientHeight&&node.clientHeight<=Math.ceil(3*height);
-  }));
-  assert.equal(await page.locator('[data-transcript]').first().locator('[data-transcript-answer="final"]').first().isVisible(),true);
-  await origin.getByText('Show more').click();
-  await original.waitFor();
-  await origin.getByText('Show less').click();
-  await original.waitFor({state:'hidden'});
+  await checkpoint('answerOpened');
   await checkpoint('beforeFirst');
   await send(editors.nth(1),'First branch');
   await checkpoint('afterFirst');
@@ -190,10 +174,7 @@ try{
   await slot('user').filter({hasText:'Responder em thread'}).click();
   phase='human branch ready';
   await page.waitForFunction(()=>document.querySelectorAll('[data-transcript]').length===2&&!document.querySelectorAll('[data-transcript]')[1].innerText.includes('First branch'));
-  phase='compact original question';
-  await origin.getByText('Mostrar mais').click();
-  await page.locator('[data-transcript]').last().locator('[data-transcript-user]').first().waitFor();
-  await origin.getByText('Mostrar menos').click();
+  await checkpoint('questionOpened');
   phase='human branch send';
   await checkpoint('beforeOther');
   await send(editors.nth(1),'Other branch');
@@ -202,7 +183,7 @@ try{
   phase='return to answer branch';
   await slot('rail').filter({hasText:firstName}).click();
   await waitText(page.locator('[data-transcript]').last(),'Second message');
-  await origin.getByText('Mostrar mais').waitFor();
+  await checkpoint('answerReopened');
   phase='on-demand context';
   const start=requests.length;
   await send(editors.nth(1),'Check earlier context');
@@ -310,7 +291,7 @@ try{
   phase='remove';
   cli('plugin','remove',plugin);
   await page.locator('[data-pi-threads-slot]').first().waitFor({state:'detached'});
-  assert.equal(await origin.count(),0);
+  await checkpoint('pluginRemoved');
   await page.locator('[data-transcript-user]').first().waitFor();
   phase='reinstall';
   if(process.env.THREADS_REINSTALL_SOURCE){
@@ -378,7 +359,7 @@ try{
   }
   assert.deepEqual(errors,[]);
   console.log('OK: shared native settings, live language, disable, re-enable and retained preferences');
-  console.log('OK: real install, both compact origins, model change, localization, rename, cross-session navigation, removal and reinstall');
+  console.log('OK: real install, localization, rename, cross-session navigation, removal and reinstall');
 }catch{
   console.error('E2E failed at '+phase);
   process.exitCode=1;

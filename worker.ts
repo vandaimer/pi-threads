@@ -7,7 +7,7 @@ import {HarnessPlugins,SessionHarness,SessionSettings,type OpenHarness} from '@e
 import {Threads} from './contract.ts';
 import {contextExtension,focus} from './context.ts';
 import {independentThread,threadFor} from './fork.ts';
-import {excerpt,listThreads,renameThread,sources,requireThread} from './index-worker.ts';
+import {listThreads,renameThread,sources,requireThread} from './index-worker.ts';
 
 export type Resolve=(ctx:Context)=>Promise<{open:OpenHarness;main:ConversationKey}>;
 export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
@@ -54,10 +54,6 @@ export default defineFacet((host,facet)=>{
           await focus(tx,id,at);
         },ctx);
         return null;
-      },
-      async excerpt({conversation},ctx){
-        const {open,main}=await resolve(ctx);
-        return excerpt(open,main,conversation,ctx);
       },
       async list(_,ctx){
         const {open,main}=await resolve(ctx);

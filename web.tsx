@@ -1,4 +1,4 @@
-import {beforeSubmit,ThreadFooter,useComposerAction,useThreadExtras,useAfterFirstSend,type ThreadOption} from './features-web.tsx';
+import {TranscriptPreview,beforeSubmit,ThreadFooter,useComposerAction,useThreadExtras,useAfterFirstSend,type ThreadOption} from './features-web.tsx';
 import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
@@ -16,7 +16,6 @@ import {useThreads} from './catalog.tsx';
 import {en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
 import {originText} from './origin-text.ts';
-import {Origin} from './origin.tsx';
 import {PersonalSettings,PiSettingsRow} from './settings.tsx';
 import {Inline,Rail,useSelection,useActiveThread} from './inline.tsx';
 import {useLanguage} from './preferences.ts';
@@ -278,7 +277,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
   },[at,writes]);
   if(feed.kind==='unavailable'||feed.kind==='failed')return <div className={styles.error} role="alert">{t.missing}</div>;
   return <AttachDrop to={composer}><div ref={pane} data-pi-threads-conversation="" className={styles.pane}>
-    {!!at&&<Origin pane={pane} session={session} conversation={conversation} at={at} t={t}/>}
+    {!!at&&TranscriptPreview&&<TranscriptPreview pane={pane} session={session} conversation={conversation} at={at} locale={t.localeCode}/>}
     <Transcript onShown={at=>setShown(at)} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
     {writes&&<TranscriptDock><Composer
       draft={session+'/'+conversation} where={{workspace:session,session,conversation}} ref={composer}
