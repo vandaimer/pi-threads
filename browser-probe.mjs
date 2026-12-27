@@ -1,3 +1,4 @@
+import {featureModules} from './tests/fixtures.mjs';
 // Real React controls and portals with synthetic Pi host markup and holds.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -9,6 +10,8 @@ const a='00000000-0000-7000-8000-000000000001',b='00000000-0000-7000-8000-000000
 const {checkValue,SessionId}=await import(base+'/apps/roam/dist/src/api/v1/index.js');
 for(const id of [a,b])assert.equal(checkValue(SessionId,id),undefined);
 const mocks=[
+  // Other registered controls are linked but not mounted by this rail/inline probe.
+  'export const githubTags=[],parse=()=>{},repairOpenEnd=()=>{},Button=()=>null,useSessionModels=()=>{},AutoAwesomeIcon=()=>null,SwitchRow=()=>null;',
   'export {createPortal} from "react-dom";export default {};',
   'import {createElement as el} from "react";',
   'export const ChevronRightIcon=()=>el("svg"),KeyboardArrowDownIcon=ChevronRightIcon,SubdirectoryArrowRightIcon=ChevronRightIcon;',
@@ -18,7 +21,8 @@ const mocks=[
   'export const useSessionSide=()=>({area:"test"});',
   'export const useHeld=()=>({kind:"ready",held:{can:{send:{branch:async args=>{window.calls.push(args);return "30"}}}}});',
   'export const useAction=()=>({run:async f=>({kind:"done",value:await f({})})});',
-  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,count:2,busy:true,title:session.endsWith("1")?"Alpha "+"long ".repeat(20):"Beta"},{conversation:"18",parent:"1",at:99,count:1,title:"Other"}],unread:()=>true,loading:false});'
+  'import {createThreadStatus} from "./features-web.tsx";export const Menu={},CheckIcon=ChevronRightIcon,uuidv7=()=>"",Composer={};',
+  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,last:12,count:2,busy:true,title:session.endsWith("1")?"Alpha "+"long ".repeat(20):"Beta"},{conversation:"18",parent:"1",at:99,last:100,count:1,title:"Other"}],status:createThreadStatus?.(session,()=>{})?.snapshot(),loading:false});'
 ].join('\n');
 const contents=[
   'import {createRoot} from "react-dom/client";',
@@ -37,7 +41,7 @@ const contents=[
 ].join('\n');
 const result=await build({tsconfigRaw:{},stdin:{resolveDir:process.cwd(),loader:'tsx',contents},write:false,outdir:'out',jsx:'automatic',bundle:true,nodePaths:[base+'/node_modules'],define:{'process.env.NODE_ENV':'"production"'},
 plugins:[{name:'fixture',setup(b){
-  b.onResolve({filter:/^(@earendil-works\/pi-roam|\.\/(contract|catalog)\.)/},()=>({path:'host',namespace:'fixture'}));
+  b.onResolve({filter:/^(@earendil-works\/|(?:\.\.?\/)+(contract|catalog)\.)/},()=>({path:'host',namespace:'fixture'}));
   b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:mocks,resolveDir:process.cwd()}));
 }}]});
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true});
@@ -63,7 +67,7 @@ try{
   const slot='[data-pi-threads-slot]';
   await count('section button',3);
   await count('nav '+slot,2);
-  assert.match(await page.locator('[data-scroll-anchor="entry:10"] button').innerText(),/2 replies · Unread/);
+  assert.match(await page.locator('[data-scroll-anchor="entry:10"] button').innerText(),/2 replies/);
   await page.locator('[data-scroll-anchor="entry:11"] button').click();
   await page.waitForFunction(()=>document.querySelector('output').textContent==='11');
   await page.locator('[data-scroll-anchor="entry:12"] button').click();
@@ -86,15 +90,10 @@ try{
   await count('section [data-working]',1);
   await count('nav [aria-expanded] svg',2);
   assert.ok(await alpha.evaluate(button=>{
-    const name=button.firstElementChild,dot=button.lastElementChild;
-    return name.scrollWidth>name.clientWidth&&button.title===name.textContent&&
-      dot.getAttribute('aria-label')==='Unread'&&dot.offsetWidth===7&&
-      dot.getBoundingClientRect().right<=button.getBoundingClientRect().right;
+    const name=button.firstElementChild;
+    return name.scrollWidth>name.clientWidth&&button.title===name.textContent;
   }));
-  const toggle=page.locator('nav [aria-expanded]').first();
-  await toggle.press('Space');
-  await toggle.locator('[aria-label="Unread"]').waitFor();
-  await toggle.press('Space');
+  for await(const {module} of featureModules('tests/*.browser.mjs'))await module.default({page,alpha,locale:'en-US'});
   await alpha.press('Enter');
   await count(selected+'[title^="Alpha"]',1);
   await page.getByText('Other',{exact:true}).click();
@@ -125,7 +124,8 @@ try{
   });
   await count(slot,4);
   await count('section [aria-label="Em andamento"] [data-working]',1);
-  assert.match(await page.locator('[data-populated="true"]').innerText(),/2 respostas · Não lida/);
+  assert.match(await page.locator('[data-populated="true"]').innerText(),/2 respostas/);
+  for await(const {module} of featureModules('tests/*.browser.mjs'))await module.default({page,alpha,locale:'pt-BR'});
   await page.evaluate(()=>window.stopTest());
   await count(slot,0);
   assert.deepEqual(errors,[]);

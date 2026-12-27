@@ -1,4 +1,4 @@
-import {TranscriptPreview,beforeSubmit,ThreadFooter,useComposerAction,useThreadExtras,useAfterFirstSend,type ThreadOption} from './features-web.tsx';
+import {type ThreadStatus,TranscriptPreview,beforeSubmit,ThreadFooter,useComposerAction,useThreadExtras,useAfterFirstSend,type ThreadOption} from './features-web.tsx';
 import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
@@ -138,7 +138,7 @@ function Browser({session,main,person}:Props){
       </IconButton>}
       {selected&&read?<Title key={selected.conversation} item={item} t={t}
         session={session} main={main} at={selected.at}
-        mark={item&&catalog.unread(item)?()=>catalog.markRead(item):undefined}
+        statusMenu={item?catalog.status?.menu(item,t.localeCode):null}
         option={extras?.option}
         rename={catalog.rename}/> : <>
         {picking?<strong className={styles.threadTitle}>{t.fromMessage}</strong>:
@@ -153,7 +153,7 @@ function Browser({session,main,person}:Props){
     {extras?.notice}
     {error&&<div className={styles.error}><ErrorLine text={error}/></div>}
     {!read ? !error&&<Loading label={t.loading}/> : selected ?
-      <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
+      <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} onShown={catalog.status?.shown}/>
     : <div className={styles.list}>
       {picking ? <>
         <div className={styles.prompt}>{t.pick}</div>
@@ -178,15 +178,15 @@ function Browser({session,main,person}:Props){
         {catalog.items.map(row=><Button hierarchy="tertiary" key={row.conversation} className={styles.row} onClick={()=>open(row)}>
           <span dir="auto">{row.title}</span>
           <small>{row.count} {row.count===1?t.reply:t.replies}{row.busy&&<span role="img" aria-label={t.busy.replace(/^ · /,'')}><WorkingMark working/></span>}
-            {catalog.unread(row)&&<strong> · {t.unread}</strong>}</small>
+            {catalog.status?.label(row,t.localeCode,true)}</small>
         </Button>)}
       </>}
     </div>}
   </div>;
 }
 
-function Title({item,t,rename,option,session,main,at,mark}:{
-  session:SessionId;main:ConversationKey;at:Address['at'];mark:(()=>void)|undefined;
+function Title({item,t,rename,option,session,main,at,statusMenu}:{
+  session:SessionId;main:ConversationKey;at:Address['at'];statusMenu:ReturnType<ThreadStatus['menu']>|undefined;
   item:ThreadInfo|undefined;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];option:ThreadOption|undefined;
 }){
   const [draft,setDraft]=useState<string>();
@@ -208,7 +208,7 @@ function Title({item,t,rename,option,session,main,at,mark}:{
   },[draft,confirm,saving]);
   if(draft===undefined||!rename||!item)return <>
     <strong className={styles.threadTitle} dir="auto" title={item?.title}>{item?.title||t.newThread}</strong>
-    {!!(at||mark||(item&&rename)||option)&&<Menu.Root>
+    {!!(at||statusMenu||(item&&rename)||option)&&<Menu.Root>
       <Menu.Trigger ref={trigger} render={<IconButton/>} aria-label={t.options} title={t.options} disabled={saving}>
         <MoreHorizIcon/>
       </Menu.Trigger>
@@ -218,7 +218,7 @@ function Title({item,t,rename,option,session,main,at,mark}:{
             {!!at&&<TranscriptEntryLink session={session} conversation={main} entry={at}>
               {href=><Menu.LinkItem href={href} icon={<ReplyIcon/>}>{t.source}</Menu.LinkItem>}
             </TranscriptEntryLink>}
-            {mark&&<Menu.Item icon={<CheckIcon/>} onClick={mark}>{t.read}</Menu.Item>}
+            {statusMenu}
             {item&&rename&&<Menu.Item icon={<EditIcon/>} onClick={()=>{setDraft(item.title);setConfirm(false);setError(false)}}>
               {t.rename}
             </Menu.Item>}
@@ -247,13 +247,13 @@ function Title({item,t,rename,option,session,main,at,mark}:{
   </form>;
 }
 
-function Conversation({session,conversation,at,t,main,person,item,refresh,markRead}:SessionPartProps & {
-  at:ThreadInfo['at'];t:typeof en;main:ConversationKey;person:string;refresh:()=>void;item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
+function Conversation({session,conversation,at,t,main,person,item,refresh,onShown}:SessionPartProps & {
+  at:ThreadInfo['at'];t:typeof en;main:ConversationKey;person:string;refresh:()=>void;item:ThreadInfo|undefined;onShown:ThreadStatus['shown']|undefined;
 }){
   const [shown,setShown]=useState(0);
   useEffect(()=>{
-    if(item&&item.answeredAt>0&&item.answeredAt===shown)markRead(item);
-  },[shown,item,markRead]);
+    if(item)onShown?.(item,shown);
+  },[shown,item,onShown]);
   const feed=useHeld(AgentConversation,{session,conversation},viewFields);
   const threads=useHeld(Threads,{session},none);
   const mentions=useHeld(Mentions,{session,conversation},none);
@@ -278,7 +278,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
   if(feed.kind==='unavailable'||feed.kind==='failed')return <div className={styles.error} role="alert">{t.missing}</div>;
   return <AttachDrop to={composer}><div ref={pane} data-pi-threads-conversation="" className={styles.pane}>
     {!!at&&TranscriptPreview&&<TranscriptPreview pane={pane} session={session} conversation={conversation} at={at} locale={t.localeCode}/>}
-    <Transcript onShown={at=>setShown(at)} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
+    <Transcript onShown={setShown} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
     {writes&&<TranscriptDock><Composer
       draft={session+'/'+conversation} where={{workspace:session,session,conversation}} ref={composer}
       check={check?((asked,ctx)=>check({mentions:[...asked]},ctx)):undefined}
