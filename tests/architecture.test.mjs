@@ -80,30 +80,28 @@ test('mixed bindings, re-exports and lazy imports close runtime cycles',t=>{
   assert.throws(()=>checkArchitecture(root),{message:'Runtime import cycle: a.ts -> b.tsx -> c.ts -> a.ts'});
 });
 
-const legacy={
-  'catalog.tsx':`import './features-web.tsx';`,
-  'features-web.tsx':`import './features/send-to-thread/web.tsx';`,
-  'features/send-to-thread/web.tsx':`import '../../catalog.tsx';`,
-};
-
-test('the temporary catalog cycle is allowed but not required',t=>{
-  checkArchitecture(fixture(t,legacy));
-  checkArchitecture(fixture(t,{'catalog.tsx':legacy['catalog.tsx'],'features-web.tsx':''}));
+test('the former catalog runtime cycle is forbidden',t=>{
+  const root=fixture(t,{
+    'catalog.tsx':`import './features-web.tsx';`,
+    'features-web.tsx':`import './features/send-to-thread/web.tsx';`,
+    'features/send-to-thread/web.tsx':`import '../../catalog.tsx';`,
+  });
+  assert.throws(()=>checkArchitecture(root),{message:'Runtime import cycle: catalog.tsx -> features-web.tsx -> features/send-to-thread/web.tsx -> catalog.tsx'});
 });
 
-test('a second cycle sharing all three legacy nodes is forbidden',t=>{
-  const root=fixture(t,{
-    ...legacy,
-    'catalog.tsx':legacy['catalog.tsx']+`import './extra.ts';`,
+test('multiple runtime paths to the same module are allowed without a cycle',t=>{
+  checkArchitecture(fixture(t,{
+    'catalog.tsx':`import './features-web.tsx'; import './extra.ts';`,
     'extra.ts':`import './features-web.tsx';`,
-  });
-  assert.throws(()=>checkArchitecture(root),/catalog\.tsx -> extra\.ts -> features-web\.tsx -> features\/send-to-thread\/web\.tsx -> catalog\.tsx/);
+    'features-web.tsx':`import './features/send-to-thread/web.tsx';`,
+    'features/send-to-thread/web.tsx':'',
+  }));
 });
 
 test('a shorter cycle through the same bridge is forbidden',t=>{
   const root=fixture(t,{
-    ...legacy,
-    'features-web.tsx':legacy['features-web.tsx']+`export * from './catalog.tsx';`,
+    'catalog.tsx':`import './features-web.tsx';`,
+    'features-web.tsx':`export * from './catalog.tsx';`,
   });
-  assert.throws(()=>checkArchitecture(root),/catalog\.tsx -> features-web\.tsx -> catalog\.tsx/);
+  assert.throws(()=>checkArchitecture(root),{message:'Runtime import cycle: catalog.tsx -> features-web.tsx -> catalog.tsx'});
 });

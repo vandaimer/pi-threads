@@ -4,13 +4,13 @@ import {SubdirectoryArrowRightIcon,useAction,useHeld,useMe} from '@earendil-work
 import type {SessionPartProps} from '@earendil-works/pi-roam/v1/web/transcript';
 import {receipt} from './receipt.ts';
 import {Threads} from '../../contract.ts';
-import {useThreads} from '../../catalog.tsx';
+import type {useThreads} from '../../catalog.tsx';
 import type {UseAfterFirstSend} from '../../features-web.tsx';
 import {useLanguage} from '../../preferences.ts';
 import {en,ptBR} from './strings.ts';
 
 const none=[] as const;
-export function useSendToThread({session,conversation}:SessionPartProps,useAfterFirstSend:UseAfterFirstSend){
+export function useSendToThread({session,conversation}:SessionPartProps,useAfterFirstSend:UseAfterFirstSend,useCatalog:typeof useThreads){
   const me=useMe(),person=me?.kind==='person'?me.person:'';
   const [language]=useLanguage(person);
   const t=language.localeCode==='pt-BR'?ptBR:en;
@@ -18,7 +18,7 @@ export function useSendToThread({session,conversation}:SessionPartProps,useAfter
   const can=hold.kind==='ready'?hold.held.can:undefined;
   const send=can?.send,configure=can?.configure;
   const action=useAction(send);
-  const {refresh}=useThreads(session);
+  const {refresh}=useCatalog(session);
   const afterFirstSend=useAfterFirstSend(person,configure,refresh);
   const editor=Composer.useActions();
   const {disabled,readOnly}=Composer.useStatus();
