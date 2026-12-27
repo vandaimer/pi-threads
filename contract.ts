@@ -1,3 +1,4 @@
+import * as features from './features-contract.ts';
 import {SessionId,Session,obj,int,method,str,bool,arr,type Static} from '@earendil-works/pi-roam/v1';
 import type {EntryId} from '@earendil-works/pi-durable';
 import {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
@@ -17,13 +18,13 @@ export const Meter=obj({used:count,source:count,system:count,chat:count,tools:co
 export type Meter=Static<typeof Meter>;
 
 export const Threads=threads.remote('threads',{
-  version:9, params:{session:SessionId},hostAddress:({session})=>Session({session}),
+  version:features.version, params:{session:SessionId},hostAddress:({session})=>Session({session}),
   admission:obj({}),state:{},
   methods:{
     meter:method(obj({conversation:ConversationKey}),Meter),
     excerpt:method(obj({conversation:ConversationKey}),str({max:600})),
     list:method(obj({}),arr(ThreadInfo)),
-    dispatch:method(obj({parent:ConversationKey,text:str({min:1,max:32000}),id:str({min:36,max:36})}),ConversationKey),
+    ...features.methods,
     independent:method(obj({parent:ConversationKey}),ConversationKey),
     branch:method(obj({parent:ConversationKey,at:entry}),ConversationKey),
     prepare:method(obj({conversation:ConversationKey})),
@@ -32,5 +33,5 @@ export const Threads=threads.remote('threads',{
     rename:method(obj({conversation:ConversationKey,title:str({min:1,max:120})})),
     sources:method(obj({before:int({min:0})}),obj({items:arr(Source),next:int({min:0})})),
   },
-  ticks:{read:{gives:['list','sources','excerpt','meter']},send:{gives:['dispatch','independent','branch','rename','prepare']},configure:{gives:['sync','suggest']}}
+  ticks:{read:{gives:['list','sources','excerpt','meter']},send:{gives:[...features.send,'independent','branch','rename','prepare']},configure:{gives:['sync','suggest']}}
 });
