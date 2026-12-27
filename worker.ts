@@ -6,7 +6,7 @@ import {HarnessPlugins,SessionHarness,SessionSettings} from '@earendil-works/pi-
 import {Threads} from './contract.ts';
 import {syncIdle} from './sync.ts';
 import {contextExtension,focus} from './context.ts';
-import {threadFor} from './fork.ts';
+import {independentThread,threadFor} from './fork.ts';
 import {excerpt,listThreads,renameThread,sources,ThreadOrigin,requireThread} from './index-worker.ts';
 import {titleExtension,suggest} from './titles.ts';
 
@@ -22,6 +22,12 @@ export default defineFacet((host,facet)=>{
       return {open,main:current.main};
     }
     return {
+      async independent({parent},ctx){
+        const {open,main}=await resolve(ctx);
+        if(main!==parent)throw invalid('args',t.main);
+        await open.ready(ctx);
+        return conversationKey(await open.durable.commit(tx=>independentThread(tx,conversationId(main)),ctx));
+      },
       async branch({parent,at},ctx){
         const {open,main}=await resolve(ctx);
         if(main!==parent)throw invalid('args',t.main);

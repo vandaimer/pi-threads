@@ -2,7 +2,7 @@
 
 **Ask Pi a side question without losing your place in the main conversation.**
 
-Pi Threads is an independent plugin for [Pi Roam](https://pi.dev/roam). Branch from your message or an answer from [Pi](https://pi.dev/), keep the same coding agent, and explore the follow-up in a side panel. The thread starts with the selected message, not the entire chat.
+Pi Threads is an independent plugin for [Pi Roam](https://pi.dev/roam). Start a separate conversation or branch from your message or an answer from [Pi](https://pi.dev/). Keep the same coding agent and explore the topic in a side panel.
 
 [Install](#install) · [Try it](#try-it) · [How context works](#how-context-works) · [Settings](#settings) · [Compatibility](#compatibility)
 
@@ -11,7 +11,7 @@ Pi Threads is an independent plugin for [Pi Roam](https://pi.dev/roam). Branch f
   <img src="docs/screenshots/overview-light.png" alt="Pi Roam with two threads in the sidebar, a search API rollout plan in the main chat, and a conversation about rollback thresholds on the right." width="100%">
 </picture>
 
-*The rollout plan stays in the middle. On the right, Pi answers questions about rolling back. The blue dot on the left marks another thread with an unread reply.*
+*The rollout plan stays in the middle. On the right, Pi answers questions about rolling back. The sidebar highlights the open thread. A blue dot marks an unread reply in another thread.*
 
 ## Install
 
@@ -38,9 +38,11 @@ This installs the Pi Roam plugin, not an extension for the standalone Pi termina
 
 ## Try it
 
-### 1. Pick a message
+### 1. Start a topic or pick a message
 
-Ask Pi: **“Plan the search API rollout.”** Under the answer, choose **Reply in thread**. You can also branch from your own question.
+For a new topic, click **+** beside **Threads** in the main composer, or choose **Threads → New thread**. Type directly in the side panel. Nothing is posted to the main chat. Each new thread is separate and appears in the list after its first message.
+
+For a follow-up, ask Pi: **“Plan the search API rollout.”** Under the answer, choose **Reply in thread**. You can also branch from your own question.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/start-dark.png">
@@ -80,7 +82,7 @@ Choose <strong>••• → View original</strong> to jump to the message in th
 
 The reply count includes your follow-ups and Pi's answers, not the source or tool calls. An answer is marked read when Pi Roam reports it visible. You can also choose **••• → Mark as read**.
 
-*Screenshots show Pi Threads 0.9.4 running in Pi Roam 1.12.0 with a simulated model and fictional messages. [Light preview](docs/screenshots/overview-light.png) · [Dark preview](docs/screenshots/overview-dark.png)*
+*Screenshots show Pi Threads 0.9.5 running in Pi Roam 1.12.0 with a simulated model and fictional messages. [Light preview](docs/screenshots/overview-light.png) · [Dark preview](docs/screenshots/overview-dark.png)*
 
 ## How context works
 
@@ -88,7 +90,8 @@ The reply count includes your follow-ups and Pi's answers, not the source or too
 
 | What you do | What Pi sees |
 | --- | --- |
-| Start a thread | The selected message, your follow-up, and the session's usual instructions and tools. |
+| New thread | Your first message and the usual session instructions and tools. Main chat history up to creation is available on demand, not sent by default. |
+| Reply in thread | The selected message, your follow-up, and the session's usual instructions and tools. |
 | Keep chatting there | The thread's own turns. Later changes in the main chat and replies in sibling threads are not added. |
 | Expand the source | No change to model context. This only changes the display. |
 | Ask about an earlier decision | Pi can read relevant messages from before the branch point, if the session allows it. |
@@ -121,7 +124,7 @@ Open your account and select **Your preferences → Pi Threads**. Owners can als
 </picture>
 
 - **Language:** English by default. Choose **Português (BR)** for Brazilian Portuguese. This changes the plugin interface, not Pi Roam or your messages.
-- **Automatic AI titles:** The first follow-up supplies a provisional name. When enabled, the session model gets up to 240 characters each from the source and first follow-up to suggest a title in the follow-up's language. No tools or chat messages are added.
+- **Automatic AI titles:** The first follow-up supplies a provisional name. When enabled, the session model gets up to 240 characters each from the source and first follow-up to suggest a title in the follow-up's language. Independent threads use only the first message. No tools or chat messages are added.
 - **Manual titles:** If automatic naming is off or failed, choose **••• → Generate AI title** and confirm the extra request. Failures are not retried automatically. Use **Rename** to override a title. Manual names are never replaced automatically.
 
 ### Model selection
@@ -130,8 +133,8 @@ Choose the provider, model and thinking level in the main conversation. With Con
 
 ## Compatibility
 
-- **Pi Roam:** 1.11.0 or 1.12.0, with Coding, Sessions, Transcript, Mentions, Harness and Preferences enabled. The 0.9.4 walkthrough was tested on 1.12.0.
-- **If inline controls are missing:** Open **Threads** from the main composer or the side area's **+** menu, select **New thread**, then choose the source. Inline controls depend on Pi Roam's message and session markup. Inactive sessions are discovered when opened.
+- **Pi Roam:** 1.11.0 or 1.12.0, with Coding, Sessions, Transcript, Mentions, Harness and Preferences enabled. The 0.9.5 walkthrough was tested on 1.12.0.
+- **If inline controls are missing:** Open **Threads** from the main composer or the side area's **+** menu, select **From message**, then choose the source. Inline controls depend on Pi Roam's message and session markup. Inactive sessions are discovered when opened.
 - **Removal:** Disable or remove Pi Threads in the plugin manager. Its controls disappear without modifying Pi Roam files. Conversation history and browser preferences, including read markers and session hints, are preserved.
 
-[Contributing and tests](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Contributing and tests](CONTRIBUTING.md) · [Design guidelines](DESIGN.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

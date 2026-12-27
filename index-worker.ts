@@ -7,7 +7,7 @@ import type {OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
 import type {ThreadInfo} from './contract.ts';
 
 // Never adopt other forks, even at the same entry.
-export const ThreadOrigin = defineDoc<{thread:number;parent:number;at:number;boundary?:number;initial?:number}>({
+export const ThreadOrigin = defineDoc<{thread:number;parent:number;at:number;snapshot?:number;boundary?:number;initial?:number}>({
   kind:'pithreads.core.origin',version:1,scope:'conversation',history:'latest',fork:'initial',
   initial:()=>({thread:0,parent:0,at:0}),checkpointWhen:()=>true,
 });
@@ -16,10 +16,15 @@ export const ThreadTitle = defineDoc<{title:string;task?:number;generated?:boole
   initial:()=>({title:''}),checkpointWhen:()=>true,
 });
 
-async function origin(tx:Tx,main:ConversationId,c:ConversationRecord) {
-  if (c.owner || c.parent?.conversationId!==main) return;
+export async function origin(tx:Tx,main:ConversationId,c:ConversationRecord) {
+  if (c.owner || c.id===main || (c.parent && c.parent.conversationId!==main)) return;
   const mark=await tx.doc(ThreadOrigin,c.id);
-  if (mark.thread===c.id && mark.parent===main && mark.at===c.parent.at) return c.parent.at;
+  if(mark.thread!==c.id||mark.parent!==main)return;
+  if(mark.snapshot!==undefined){
+    if(mark.snapshot===(c.parent?.at??0)&&mark.at===mark.boundary)return mark.at as EntryId;
+    return;
+  }
+  if(c.parent&&mark.at===c.parent.at)return c.parent.at;
 }
 
 export async function requireThread(tx:Tx,main:ConversationKey,key:ConversationKey) {
@@ -56,7 +61,8 @@ export function message(entry:EntryRecord){
 // Only the saved origin of a verified thread. Keep line breaks for the preview.
 export async function excerpt(open:OpenHarness,main:ConversationKey,key:ConversationKey,ctx:Context){
   return open.durable.commit(async tx=>{
-    const {at}=await requireThread(tx,main,key);
+    const {id,at}=await requireThread(tx,main,key);
+    if((await tx.doc(ThreadOrigin,id)).snapshot!==undefined)return '';
     const page=await tx.scanEntries({conversationId:conversationId(main),minEntryId:at,maxEntryId:at},1);
     const entry=page.items[0];
     const text=entry&&rawMessage(entry)?.trim();
@@ -114,7 +120,7 @@ export async function listThreads(open:OpenHarness,main:ConversationKey,ctx:Cont
         const unnamed=!title&&!!first&&(!pending||pending.state.status==='terminal');
         const live=await tx.doc(LiveDoc,c.id);
         const busy=!!(live.run || live.compactions?.length || (await tx.doc(InboxDoc,c.id)).items.length);
-        items.push({conversation:conversationKey(c.id),parent:main,at,count,last,busy,answeredAt,unnamed,titleFailed:unnamed&&!!task,
+        items.push({conversation:conversationKey(c.id),parent:main,at:(await tx.doc(ThreadOrigin,c.id)).snapshot===undefined?at:0,count,last,busy,answeredAt,unnamed,titleFailed:unnamed&&!!task,
           title:title || clip(first??'',72).trimEnd() || `Thread #${at}`});
       }
       cursor=page.next;
@@ -128,8 +134,9 @@ export async function sources(open:OpenHarness,main:ConversationKey,before:numbe
     const page=await tx.scanEntries({conversationId:conversationId(main),order:'descending',
       ...(before ? {maxEntryId:(before-1) as EntryId} : {})},60);
     const items=page.items.flatMap(entry=>{
-      const text=message(entry);
-      return text===undefined ? [] : [{at:entry.id,assistant:entry.kind==='pi.assistant',text}];
+      // Preserve Markdown block boundaries in the source picker.
+      const text=rawMessage(entry);
+      return text===undefined ? [] : [{at:entry.id,assistant:entry.kind==='pi.assistant',text:clip(text.trim(),240)}];
     });
     return {items,next:page.next ? page.items.at(-1)?.id??0 : 0};
   },ctx);

@@ -10,18 +10,24 @@ const {checkValue,SessionId}=await import(base+'/apps/roam/dist/src/api/v1/index
 for(const id of [a,b])assert.equal(checkValue(SessionId,id),undefined);
 const mocks=[
   'export {createPortal} from "react-dom";export default {};',
+  'import {createElement as el} from "react";',
+  'export const ChevronRightIcon=()=>el("svg"),KeyboardArrowDownIcon=ChevronRightIcon,SubdirectoryArrowRightIcon=ChevronRightIcon;',
+  'export const WorkingMark=({working})=>el("span",{"data-working":working});',
   'export const SessionId={},Threads={},checkValue=()=>undefined;',
   'export const useMe=()=>({kind:"person",person:"fixture"});',
   'export const useSessionSide=()=>({area:"test"});',
   'export const useHeld=()=>({kind:"ready",held:{can:{send:{branch:async args=>{window.calls.push(args);return "30"}}}}});',
   'export const useAction=()=>({run:async f=>({kind:"done",value:await f({})})});',
-  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,count:2,title:session.endsWith("1")?"Alpha":"Beta"}],unread:()=>true,loading:false});'
+  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,count:2,busy:true,title:session.endsWith("1")?"Alpha "+"long ".repeat(20):"Beta"},{conversation:"18",parent:"1",at:99,count:1,title:"Other"}],unread:()=>true,loading:false});'
 ].join('\n');
 const contents=[
   'import {createRoot} from "react-dom/client";',
-  'import {Inline,Rail,useSelection} from "./inline.tsx";',
+  'import {useEffect,useState} from "react";',
+  'import {Inline,Rail,useSelection,useActiveThread} from "./inline.tsx";',
   'window.calls=[];window.opens=0;',
-  'function Head({session}){const selected=useSelection(session,"fixture");',
+  'function Head({session}){const requested=useSelection(session,"fixture");',
+  'const [selected,select]=useState();useEffect(()=>select(requested),[requested]);',
+  'useActiveThread(session,"fixture",selected?.conversation);window.backToList=()=>select(undefined);',
   'return <><Inline session={session} conversation="1" show={()=>window.opens++}/><output>{selected?.at}</output></>;}',
   'let rail,head;',
   'window.mount=()=>{rail=createRoot(document.querySelector("#rail"));rail.render(<Rail/>);window.switchTo("'+a+'")};',
@@ -29,9 +35,9 @@ const contents=[
   'head=createRoot(document.querySelector("#head"));head.render(<Head session={session}/>)};',
   'window.stopTest=()=>{head.unmount();rail.unmount()};window.mount();'
 ].join('\n');
-const result=await build({tsconfigRaw:{},stdin:{resolveDir:process.cwd(),loader:'tsx',contents},write:false,jsx:'automatic',bundle:true,nodePaths:[base+'/node_modules'],define:{'process.env.NODE_ENV':'"production"'},
+const result=await build({tsconfigRaw:{},stdin:{resolveDir:process.cwd(),loader:'tsx',contents},write:false,outdir:'out',jsx:'automatic',bundle:true,nodePaths:[base+'/node_modules'],define:{'process.env.NODE_ENV':'"production"'},
 plugins:[{name:'fixture',setup(b){
-  b.onResolve({filter:/^(@earendil-works\/pi-roam|\.\/(contract|catalog|threads.module)\.)/},()=>({path:'host',namespace:'fixture'}));
+  b.onResolve({filter:/^(@earendil-works\/pi-roam|\.\/(contract|catalog)\.)/},()=>({path:'host',namespace:'fixture'}));
   b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:mocks,resolveDir:process.cwd()}));
 }}]});
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true});
@@ -43,7 +49,7 @@ try{
   const rail=id=>'<li data-coding-item-of="session" data-coding-item="'+id+'"><a href="#'+id+'" data-coding-row="'+id+'" onclick="window.switchTo(this.dataset.codingRow)">Row</a></li>';
   const row=(n,tag)=>'<div data-row-key="e:'+n+'" data-scroll-anchor="entry:'+n+'"><div '+tag+'>Same text</div></div>';
   await page.setContent([
-    '<nav data-coding-rail="root"><span id="rail"></span><ul>',rail(a),rail(b),'<li data-coding-item-of="place" data-coding-item="other">Place</li></ul></nav>',
+    '<nav style="width:220px" data-coding-rail="root"><span id="rail"></span><ul>',rail(a),rail(b),'<li data-coding-item-of="place" data-coding-item="other">Place</li></ul></nav>',
     '<div id="session"><div id="head"></div><section data-transcript="1">',
     row(10,'data-transcript-user="own"'),row(11,'data-transcript-user="person"'),
     '<div data-row-key="answer:100" data-scroll-anchor="entry:12"><span data-scroll-anchor="answer:100"></span><article data-transcript-answer="final">Same text</article></div>',
@@ -51,7 +57,8 @@ try{
     '<div id="stream" data-row-key="answer:101" data-scroll-anchor="answer:101"><article data-transcript-answer="note"></article></div>',
     '</section><section data-transcript="17">',row(10,'data-transcript-user="own"'),'</section></div>'
   ].join(''));
-  await page.addScriptTag({content:result.outputFiles[0].text});
+  await page.addStyleTag({content:result.outputFiles.find(f=>f.path.endsWith('.css')).text});
+  await page.addScriptTag({content:result.outputFiles.find(f=>f.path.endsWith('.js')).text});
   const count=async(selector,n)=>page.waitForFunction(([q,n])=>document.querySelectorAll(q).length===n,[selector,n]);
   const slot='[data-pi-threads-slot]';
   await count('section button',3);
@@ -74,18 +81,51 @@ try{
   });
   await count('section button',2);
   console.log('OK: repeated text, user/answer IDs, no nested thread or intermediate control, stream commit and row replacement');
-  await page.getByText('Alpha',{exact:false}).click();
+  const selected='nav button[aria-current="page"]';
+  const alpha=page.locator('nav button[title^="Alpha"]');
+  await count('section [data-working]',1);
+  await count('nav [aria-expanded] svg',2);
+  assert.ok(await alpha.evaluate(button=>{
+    const name=button.firstElementChild,dot=button.lastElementChild;
+    return name.scrollWidth>name.clientWidth&&button.title===name.textContent&&
+      dot.getAttribute('aria-label')==='Unread'&&dot.offsetWidth===7&&
+      dot.getBoundingClientRect().right<=button.getBoundingClientRect().right;
+  }));
+  const toggle=page.locator('nav [aria-expanded]').first();
+  await toggle.press('Space');
+  await toggle.locator('[aria-label="Unread"]').waitFor();
+  await toggle.press('Space');
+  await alpha.press('Enter');
+  await count(selected+'[title^="Alpha"]',1);
+  await page.getByText('Other',{exact:true}).click();
+  await count(selected+'[title="Other"]',1);
+  await page.evaluate(()=>window.backToList());
+  await count(selected,0);
+  await page.locator('[data-populated="true"]').click();
+  await count(selected+'[title^="Alpha"]',1);
   await page.waitForFunction(()=>document.querySelector('output').textContent==='10');
   assert.equal((await page.evaluate(()=>window.calls)).length,2);
   await page.locator('[data-coding-item="'+b+'"] button').first().click();
   await page.getByText('Beta',{exact:false}).click();
   await page.waitForFunction(id=>document.querySelector('#session').dataset.codingSession===id&&document.querySelector('output').textContent==='10',b);
-  assert.equal(await page.evaluate(()=>window.opens),4);
+  await count(selected+'[title="Beta"]',1);
+  await count(selected,1);
+  assert.equal(await page.evaluate(()=>window.opens),6);
+  await page.evaluate(()=>window.switchTo(document.querySelector('#session').dataset.codingSession));
+  await count(selected,0);
   console.log('OK: two session trees, direct and cross-session opening through a simulated host link');
   await page.evaluate(()=>window.stopTest());
   await count(slot,0);
-  await page.evaluate(()=>window.mount());
+  await page.evaluate(()=>{
+    const data=new Map([['pithreads.core.language:fixture','pt-BR']]);
+    Object.defineProperty(window,'localStorage',{value:{
+      getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)
+    }});
+    window.mount();
+  });
   await count(slot,4);
+  await count('section [aria-label="Em andamento"] [data-working]',1);
+  assert.match(await page.locator('[data-populated="true"]').innerText(),/2 respostas · Não lida/);
   await page.evaluate(()=>window.stopTest());
   await count(slot,0);
   assert.deepEqual(errors,[]);
