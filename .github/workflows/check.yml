@@ -18,6 +18,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - name: Check formatting
+        run: npm run format:check
       - name: Unit tests, architecture and runtime cycles
         run: npm run check
       - name: Portable removal matrix
