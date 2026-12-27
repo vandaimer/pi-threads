@@ -1,6 +1,5 @@
 export const en = {
   localeCode: "en-US",
-  "noModel": "Choose a model in the main conversation first.",
   "expand": "Show more",
   "collapse": "Show less",
   openThreads:"Open threads",
@@ -46,7 +45,6 @@ export const en = {
 
 export const ptBR: typeof en = {
   localeCode: "pt-BR",
-  "noModel": "Escolha um modelo na conversa principal primeiro.",
   "expand": "Mostrar mais",
   "collapse": "Mostrar menos",
   openThreads:"Abrir threads",

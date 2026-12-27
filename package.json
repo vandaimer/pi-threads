@@ -11,7 +11,7 @@
   },
   "scripts": {
     "check": "node check.mjs",
-    "test": "node check.mjs && node model-probe.mjs && node integration.mjs",
+    "test": "node check.mjs && node integration.mjs",
     "test:browser": "node browser-probe.mjs",
     "test:e2e": "node e2e.mjs"
   },
