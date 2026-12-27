@@ -39,7 +39,7 @@ function TaskRow({entry,conversation}:EntryRendererProps<Task>){
 function ThreadControl({show,...props}:SessionPartProps & {show:()=>void}){
   const me=useMe();
   const [t]=useLanguage(me?.kind==='person'?me.person:'');
-  const action=useComposerAction(props);
+  const action=useComposerAction(props,useThreads);
   return <><Button hierarchy="tertiary" density="compact" type="button" data-thread-control=""
     data-thread-send={action?.active?'':undefined} title={action?.active?action.title:t.openThreads}
     iconStart={action?.active?action.icon:<ChatBubbleIcon/>}

@@ -60,7 +60,9 @@ The full command needs the same Pi Roam distribution, Playwright and Chromium as
 
 Each feature directory generates one omission case. The runner physically deletes the omitted folders in a temporary copy, strips their bindings from the three registries and assigns test-only versions when the wire schema changes. Keep each feature import on one line (namespace or unaliased named bindings) and each contribution on its own line. If you change the registry syntax, update the runner too. A missing registration or unrecognized contribution should fail, not silently test the original plugin.
 
-The portable boundary check scans literal relative ESM imports, including type imports, re-exports and literal dynamic imports in production TS/TSX. Only the three root composition files may directly import optional modules from outside their own feature. This is a dependency convention check, not a TypeScript compiler or a runtime loader: computed paths and aliases are outside its scope. The same check rejects new cycles between production files, excluding type-only edges. The existing `catalog.tsx → features-web.tsx → features/send-to-thread/web.tsx → catalog.tsx` cycle is temporarily allowed. Remove that exception when separating the registry from the catalog; do not extend it.
+The portable boundary check scans literal relative ESM imports, including type imports, re-exports and literal dynamic imports in production TS/TSX. Only the three root composition files may directly import optional modules from outside their own feature. This is a dependency convention check, not a TypeScript compiler or a runtime loader: computed paths and aliases are outside its scope. The same check rejects all detected runtime cycles, excluding type-only edges. There are no exceptions. The composer receives the catalog hook from `web.tsx`; importing the catalog at runtime from Send to Thread would bring back the cycle.
+
+Keep contract methods in `features-contract.ts` and list each grant under `read`, `send` or `configure`. Mirror the method order in `features-worker.ts` and register optional UI contributions in the static slots in `features-web.tsx`. Keep the browser and worker entry points separate.
 
 ### Manual investigation
 
@@ -76,7 +78,7 @@ This creates tasks with the original plugin, then installs the reduced plugin ov
 
 ### Context Meter
 
-Remove `features/context-meter/` and its import and contribution lines (`contextMeter.*`, `contextMeter(resolve)` and `component:ThreadMeter`) in the three composition files. Leave the empty registries in place. A build without `meter` needs a distinct wire version. The footer defaults to rendering nothing. E2E modules may export `beforeIndependent` and `afterIndependent` to check the same thread before and after its first message.
+Remove `features/context-meter/` and its import and contribution lines (`contextMeter.*`, `contextMeter(resolve)` and `ThreadFooter:ThreadMeter`) in the three composition files. Leave the empty registries in place. A build without `meter` needs a distinct wire version. The footer defaults to rendering nothing. E2E modules may export `beforeIndependent` and `afterIndependent` to check the same thread before and after its first message.
 
 ### Automatic Titles
 

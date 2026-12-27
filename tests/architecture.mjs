@@ -44,28 +44,20 @@ function feature(path){
   return folder==='features'?name:undefined;
 }
 
-// Temporary until step 5. Every other simple cycle omits at least one of
-// these edges, so it survives at least one pass (even with shared nodes).
-const known=['catalog.tsx','features-web.tsx','features/send-to-thread/web.tsx','catalog.tsx'];
 function checkCycles(graph){
-  for(let i=1;i<known.length;i++){
-    const done=new Set(),active=new Set();
-    function visit(from){
-      if(done.has(from))return;
-      if(active.has(from)){
-        const path=[...active];
-        throw new Error('Runtime import cycle: '+[...path.slice(path.indexOf(from)),from].join(' -> '));
-      }
-      active.add(from);
-      for(const to of graph.get(from)){
-        if(from===known[i-1]&&to===known[i])continue;
-        visit(to);
-      }
-      active.delete(from);
-      done.add(from);
+  const done=new Set(),active=new Set();
+  function visit(from){
+    if(done.has(from))return;
+    if(active.has(from)){
+      const path=[...active];
+      throw new Error('Runtime import cycle: '+[...path.slice(path.indexOf(from)),from].join(' -> '));
     }
-    for(const from of graph.keys())visit(from);
+    active.add(from);
+    for(const to of graph.get(from))visit(to);
+    active.delete(from);
+    done.add(from);
   }
+  for(const from of graph.keys())visit(from);
 }
 
 export function checkArchitecture(root=process.cwd()){
