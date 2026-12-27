@@ -1,5 +1,5 @@
 import {type ThreadStatus,TranscriptPreview,beforeSubmit,ThreadFooter,useComposerAction,useThreadExtras,useAfterFirstSend,type ThreadOption} from './features-web.tsx';
-import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
+import {Button,IconButton,Input} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {Mentions} from '@earendil-works/pi-roam/v1/mentions';
@@ -8,14 +8,14 @@ import {preferenceSection} from '@earendil-works/pi-roam/v1/web/preferences';
 import {PiSettings,ErrorLine,ArrowBackIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
 import {entryRenderer,type EntryRendererProps,composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
-  WorkingMark,TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
+  TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {threadsPlugin} from './plugin.ts';
 import {Threads,type Source,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
 import {en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
-import {originText} from './origin-text.ts';
+import {Loading,SourcePicker,ThreadList,useSourcePicker} from './thread-lists.tsx';
 import {PersonalSettings,PiSettingsRow} from './settings.tsx';
 import {Inline,Rail,useSelection,useActiveThread} from './inline.tsx';
 import {useLanguage} from './preferences.ts';
@@ -67,10 +67,6 @@ function Header(props:SessionPartProps){
   </>;
 }
 
-function Loading({label}:{label:string}){
-  return <div className={styles.status} role="status"><WorkingMark working/>{label}</div>;
-}
-
 function Panel({session}:SidePartProps<undefined>){
   const main=useMainConversation(session);
   const me=useMe();
@@ -85,33 +81,26 @@ function Panel({session}:SidePartProps<undefined>){
 
 function Browser({session,main,person}:Props){
   const [t]=useLanguage(person);
-  const [selected,select]=useState<Address>();
+  const [view,navigate]=useState<'list'|'picker'|Address>('list');
+  const selected=typeof view==='object'?view:undefined;
+  const picking=view==='picker';
   useActiveThread(session,person,selected?.conversation);
-  const [picking,setPicking]=useState(false);
   const requested=useSelection(session,person);
-  useEffect(()=>{if(requested){select(requested);setPicking(false)}},[requested]);
-  const [before,setBefore]=useState(0);
-  const [page,setPage]=useState<{items:readonly Source[];next:number}>();
-  const [tick,reload]=useState(0);
+  useEffect(()=>{if(requested)navigate(requested)},[requested]);
   const catalog=useThreads(session);
   const [retake,setRetake]=useState(false);
   useEffect(()=>{if(retake)setRetake(false)},[retake]);
   const hold=useHeld(Threads,retake?undefined:{session},none);
   const can=hold.kind==='ready'?hold.held.can:undefined;
   const read=can?.read,send=can?.send;
-  const load=useAction(read),branch=useAction(send);
-  useEffect(()=>{
-    if(!read||!picking)return;
-    let active=true;
-    setPage(undefined);
-    void load.overlap(ctx=>read.sources({before},ctx)).then(result=>{
-      if(active && result.kind==='done')setPage({...result.value,items:result.value.items.map(source=>({...source,text:originText(source.text,240)}))});
-    });
-    return ()=>{active=false};
-  },[picking,read,before,tick,load.overlap]);
-  function open(address:Address){
-    select(address);
-    setPicking(false);
+  const branch=useAction(send);
+  const picker=useSourcePicker(read,picking);
+  function open(address:Address){navigate(address)}
+  function back(){navigate('list');catalog.refresh()}
+  function refresh(){
+    if(unavailable)setRetake(true);
+    catalog.refresh();
+    picker.refresh();
   }
   async function start(){
     if(!send)return;
@@ -129,11 +118,12 @@ function Browser({session,main,person}:Props){
   const unavailable=hold.kind==='unavailable'||hold.kind==='failed'||(hold.kind==='ready'&&!read);
   const error=unavailable?(hold.kind==='ready'?t.denied:t.unavailable):
     catalog.error===en.denied?t.denied:catalog.error===en.unavailable?t.unavailable:
-    catalog.error || (!selected && (branch.error || (picking && load.error)));
+    catalog.error || (!selected && (branch.error || (picking && picker.error)));
+  const listProps={t,catalog,canSend:!!send,hasError:!!error,open};
   return <div className={styles.pane} lang={t===ptBR?'pt-BR':'en'}>
     <header className={styles.toolbar} data-pi-threads-header="">
       {(selected||picking)&&<IconButton aria-label={t.back} title={t.back}
-        disabled={branch.pending} onClick={()=>{select(undefined);setPicking(false);catalog.refresh()}}>
+        disabled={branch.pending} onClick={back}>
         <ArrowBackIcon/>
       </IconButton>}
       {selected&&read?<Title key={selected.conversation} item={item} t={t}
@@ -144,44 +134,18 @@ function Browser({session,main,person}:Props){
         {picking?<strong className={styles.threadTitle}>{t.fromMessage}</strong>:
           send&&read&&<>
             <Button hierarchy="tertiary" density="compact" iconStart={<AddIcon/>} pending={branch.pending} onClick={start}>{t.newThread}</Button>
-            <Button hierarchy="tertiary" density="compact" iconStart={<ReplyIcon/>} disabled={branch.pending} onClick={()=>{setBefore(0);setPicking(true)}}>{t.fromMessage}</Button>
+            <Button hierarchy="tertiary" density="compact" iconStart={<ReplyIcon/>} disabled={branch.pending} onClick={()=>{picker.reset();navigate('picker')}}>{t.fromMessage}</Button>
           </>}
         <IconButton className={styles.refresh} aria-label={t.refresh} title={t.refresh}
-          onClick={()=>{if(unavailable)setRetake(true);catalog.refresh();setBefore(0);reload(n=>n+1)}}><RefreshIcon/></IconButton>
+          onClick={refresh}><RefreshIcon/></IconButton>
       </>}
     </header>
     {extras?.notice}
     {error&&<div className={styles.error}><ErrorLine text={error}/></div>}
     {!read ? !error&&<Loading label={t.loading}/> : selected ?
       <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} onShown={catalog.status?.shown}/>
-    : <div className={styles.list}>
-      {picking ? <>
-        <div className={styles.prompt}>{t.pick}</div>
-        {!page&&!error&&<Loading label={t.loading}/>}
-        {page&&!page.items.length&&<div className={styles.status} role="status">{t.noMessages}</div>}
-        {page?.items.map(source=>{
-          const existing=catalog.items.find(row=>row.at===source.at);
-          return <Button hierarchy="tertiary" className={styles.row} key={source.at} disabled={branch.pending||!send}
-            onClick={()=>existing?open(existing):void choose(source.at)}>
-            <small>{source.assistant?t.agent:t.user} · #{source.at}{existing?' · '+existing.title:''}</small>
-            <span className={styles.preview} dir="auto">{source.text||t.attachment}</span>
-          </Button>;
-        })}
-        {!!page?.next&&<Button hierarchy="secondary" density="compact" disabled={branch.pending} onClick={()=>setBefore(page.next)}>{t.older}</Button>}
-      </> : <>
-        {!catalog.items.length&&!error&&(catalog.loading?<Loading label={t.loading}/>:<EmptyState.Root role="status">
-          <EmptyState.Body><EmptyState.Copy>
-            <EmptyState.Title level={3}>{t.noReplies}</EmptyState.Title>
-            {send&&<EmptyState.Description>{t.empty}</EmptyState.Description>}
-          </EmptyState.Copy></EmptyState.Body>
-        </EmptyState.Root>)}
-        {catalog.items.map(row=><Button hierarchy="tertiary" key={row.conversation} className={styles.row} onClick={()=>open(row)}>
-          <span dir="auto">{row.title}</span>
-          <small>{row.count} {row.count===1?t.reply:t.replies}{row.busy&&<span role="img" aria-label={t.busy.replace(/^ · /,'')}><WorkingMark working/></span>}
-            {catalog.status?.label(row,t.localeCode,true)}</small>
-        </Button>)}
-      </>}
-    </div>}
+    : picking ? <SourcePicker {...listProps} picker={picker} pending={branch.pending} choose={choose}/>
+    : <ThreadList {...listProps}/>}
   </div>;
 }
 
