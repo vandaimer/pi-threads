@@ -14,7 +14,7 @@ import {unreadIndicator} from './features/unread-indicator/web.tsx';
 import {useSendToThread} from './features/send-to-thread/web.tsx';
 
 export type BeforeSubmit=(configure:NonNullable<Configure>,
-  target:{parent:ConversationKey;conversation:ConversationKey},ctx:Context)=>Promise<boolean>;
+  target:{parent:ConversationKey;conversation:ConversationKey},ctx:Context)=>Promise<void>;
 const submission:{beforeSubmit?:BeforeSubmit}={
   beforeSubmit:syncBeforeSubmit,
 };

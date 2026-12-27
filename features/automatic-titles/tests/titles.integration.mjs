@@ -5,9 +5,12 @@ export default async function({plugin,open,main,original,ctx,db,write,models,ans
   const {listThreads,renameThread}=await import(plugin+'/index-worker.ts');
   const {threadFor}=await import(plugin+'/fork.ts');
   const parent=String(main.id),list=()=>listThreads(open,parent,ctx);
-  async function create(text){
+  async function create(text,metadata=0){
     const at=(await write('Root')).id;
     const id=await db.commit(tx=>threadFor(tx,main.id,at),ctx);
+    if(metadata)await db.commit(async tx=>{
+      for(let i=0;i<metadata;i++)await tx.appendEntry(id,{kind:'fixture.metadata',data:{}});
+    },ctx);
     const child=await db.conversation(id,ctx);
     await (await child.submit(draft(text),ctx)).wait(ctx);
     return String(id);
@@ -47,6 +50,20 @@ export default async function({plugin,open,main,original,ctx,db,write,models,ans
   assert.equal(await suggest(open,parent,String(second),false,ctx),false);
   assert.equal(titles.length,3);
   assert.equal((await list())[0].title,'Chosen name');
+  // Two overlapping first sends can both reach the post-submit hook. Durable
+  // must allow only one paid request, even with multiple pages of metadata.
+  const third=await create('First after metadata',101);
+  const concurrent=Promise.withResolvers(),release=Promise.withResolvers();
+  response=()=>{concurrent.resolve();return release.promise};
+  const first=suggest(open,parent,third,true,ctx);
+  await Promise.race([concurrent.promise,first.then(()=>assert.fail('Expected a title request'))]);
+  const duplicate=suggest(open,parent,third,true,ctx);
+  release.resolve({...answer,content:[{type:'text',text:'One title'}]});
+  await Promise.all([first,duplicate]);
+  assert.equal(titles.length,4);
+  assert.equal(JSON.parse(titles.at(-1).input.messages[0].content).first,'First after metadata');
+  assert.equal((await list()).find(row=>row.conversation===third).title,'One title');
+  console.log('OK: one title request for overlapping hooks after metadata');
   console.log('OK: failed title recovery, no regeneration and manual rename wins');
   await original.configure({model:{provider:'local',modelId:'A'}},ctx);
   delete models.completeSimple;

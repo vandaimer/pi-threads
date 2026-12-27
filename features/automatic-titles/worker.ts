@@ -1,8 +1,9 @@
 import type {Context} from '@earendil-works/pi-roam/v1';
 import type {ConversationId,EntryId,TaskId} from '@earendil-works/pi-durable';
-import {type ConversationKey,conversationId,INPUT_ENTRY} from '@earendil-works/pi-roam/v1/harness';
+import {type ConversationKey,conversationId} from '@earendil-works/pi-roam/v1/harness';
 import {AgentDoc,defineExtension,defineTask} from '@earendil-works/pi-roam/v1/worker';
 import type {OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
+import {firstThreadInput} from '../../context.ts';
 import {message,requireThread,ThreadTitle} from '../../index-worker.ts';
 import type {Resolve} from '../../worker.ts';
 import {clean} from './clean.ts';
@@ -53,8 +54,7 @@ export async function suggest(open:OpenHarness,main:ConversationKey,key:Conversa
       if(current&&current.state.status!=='terminal')return doc.task as TaskId<boolean>;
       if(automatic)return;
     }
-    const page=await tx.scanEntries({conversationId:id,minEntryId:at,order:'ascending'},32);
-    const first=page.items.find(e=>e.id>at&&e.conversationId===id&&e.kind===INPUT_ENTRY);
+    const first=await firstThreadInput(tx,id,at);
     if(!first||!message(first))return;
     const taskId=await tx.createTask(TitleTask,{parent:conversationId(main),at,first:first.id},
       {conversationId:id,ownership:{kind:'conversation'},background:true,abandonOnRestart:true});

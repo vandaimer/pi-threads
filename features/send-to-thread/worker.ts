@@ -35,7 +35,7 @@ export async function publish(open:OpenHarness,main:ConversationId,author:Author
     const child=await tx.forkConversation(main,item.at,{ownership:{kind:'ownerless'}});
     const boundary=await tx.appendEntry(child.id,{kind:'pithreads.core.independent',data:{},head:'self'});
     Object.assign(await tx.doc(ThreadOrigin,child.id),{thread:child.id,parent:main,at:item.at,
-      direct:true,boundary:boundary.id,initial:boundary.id});
+      direct:true,boundary:boundary.id});
     item.child=child.id;
     return child.id;
   },ctx);

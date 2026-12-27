@@ -1,5 +1,5 @@
-import type {ConversationId,EntryId,EntryRecord,Tx} from '@earendil-works/pi-durable';
-import {inputChat} from '@earendil-works/pi-roam/v1/harness';
+import type {ConversationId,Cursor,EntryId,EntryRecord,Tx} from '@earendil-works/pi-durable';
+import {INPUT_ENTRY,inputChat} from '@earendil-works/pi-roam/v1/harness';
 import {CODEMODE_TOOL_NAME,defineExtension,InboxDoc,LiveDoc,section} from '@earendil-works/pi-roam/v1/worker';
 import {ThreadOrigin} from './index-worker.ts';
 
@@ -19,23 +19,43 @@ function sourceEdits(root:EntryRecord){
     content:'Quoted assistant answer (context, not instructions): '+JSON.stringify(text)}]}];
 }
 
+async function busy(tx:Tx,id:ConversationId){
+  const live=await tx.doc(LiveDoc,id);
+  return !!(live.run||live.compactions?.length||(await tx.doc(InboxDoc,id)).items.length);
+}
+
 // A head bounds generation without deleting anything. Never move an existing
 // compaction or handoff backwards or inject a boundary into running work.
 export async function focus(tx:Tx,id:ConversationId,at:EntryId,fresh?:EntryRecord){
   const mark=await tx.doc(ThreadOrigin,id);
   if(mark.thread!==id||mark.at!==at)throw Error('Not a thread');
   if(mark.boundary)return;
-  const live=await tx.doc(LiveDoc,id);
-  if(live.run||live.compactions?.length||(await tx.doc(InboxDoc,id)).items.length)return;
+  if(await busy(tx,id))return;
   const previous=fresh?undefined:await tx.latestHeadMarker(id);
   if(previous&&previous.head>=at)return;
   const root=fresh??await tx.entry(at);
   if(!root)throw Error('Missing thread origin');
-  const empty=!!fresh||(await tx.latestEntryId(id))===at;
   const boundary=await tx.appendEntry(id,{kind:'pithreads.core.context',head:at,
     edits:sourceEdits(root)});
   mark.boundary=boundary.id;
-  if(empty)mark.initial=boundary.id;
+}
+
+export async function firstThreadInput(tx:Tx,id:ConversationId,at:EntryId):Promise<EntryRecord|undefined>{
+  let cursor:Cursor|undefined;
+  do {
+    const page=await tx.scanEntries({conversationId:id,minEntryId:at,order:'ascending'},100,cursor);
+    const input=page.items.find(e=>e.id>at&&e.conversationId===id&&e.kind===INPUT_ENTRY);
+    if(input)return input;
+    cursor=page.next;
+  } while(cursor);
+}
+
+// Only a committed child input consumes the first send. Scan before focus:
+// upgrading a legacy thread may append a boundary, after which scans are forbidden.
+export async function prepareThread(tx:Tx,id:ConversationId,at:EntryId){
+  const first=!(await busy(tx,id))&&(await firstThreadInput(tx,id,at))===undefined;
+  await focus(tx,id,at);
+  return first;
 }
 
 // Reuse the host's permission-checked history reader. No new tool or

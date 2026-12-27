@@ -14,7 +14,7 @@ export default async function({plugin,ctx,draft,fixture}){
     const thread=await h.conversation(id,ctx);
     const parent=String(main.id),conversation=String(id);
     const api=modelSync(async()=>({open,main:parent}));
-    assert.equal(await api.sync({parent,conversation},ctx),true);
+    assert.equal(await api.sync({parent,conversation},ctx),null);
     await assert.rejects(api.sync({parent:conversation,conversation},ctx));
     await assert.rejects(api.sync({parent,conversation:String(generic.id)},ctx));
     const busy=await thread.submit(draft('Hello\n world'),ctx);
@@ -37,7 +37,7 @@ export default async function({plugin,ctx,draft,fixture}){
     const probe=await thread.submit(draft('Probe'),ctx);
     assert.equal((await probe.wait(ctx)).status,'done');
     assert.deepEqual(requests.at(-1),['other','B']);
-    assert.equal(await api.sync({parent,conversation},ctx),false);
+    assert.equal(await api.sync({parent,conversation},ctx),null);
     await h.close(ctx);open.durable=await boot();
     const restored=await open.durable.conversation(id,ctx);
     assert.deepEqual((await restored.agent(ctx)).model,next.model);
