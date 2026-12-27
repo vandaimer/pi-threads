@@ -1,6 +1,7 @@
 import {copyPlugin,featureModules} from './tests/fixtures.mjs';
 // Contributor-only tests against an unmodified Pi Roam distribution.
 import assert from 'node:assert/strict';
+import {aborted} from 'node:util';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {mkdtempSync,rmSync,symlinkSync,realpathSync,readFileSync} from 'node:fs';
@@ -43,8 +44,8 @@ try {
     const requests=[];
     const gate=Promise.withResolvers();
     const answer={role:'assistant',content:[{type:'thinking',thinking:'PRIVATE'},{type:'text',text:'Answer'}],timestamp:Date.now(),api:'fixture',provider:'local',model:'A',stopReason:'stop',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
-    const models={getAuth:()=>null,getModel:(provider,id)=>({provider,id,api:'fixture',contextWindow:64000,maxTokens:4000,reasoning:true,cost:{input:0,output:0,cacheRead:0,cacheWrite:0},input:['text']}),streamSimple(model){requests.push([model.provider,model.id]);
-      return {async *[Symbol.asyncIterator](){await gate.promise},result(){return {...answer,provider:model.provider,model:model.id,timestamp:Date.now()}}};
+    const models={getAuth:()=>null,getModel:(provider,id)=>({provider,id,api:'fixture',contextWindow:64000,maxTokens:4000,reasoning:true,cost:{input:0,output:0,cacheRead:0,cacheWrite:0},input:['text']}),streamSimple(model,_,{signal}){requests.push([model.provider,model.id]);
+      return {async *[Symbol.asyncIterator](){await Promise.race([gate.promise,aborted(signal,gate)])},result(){return {...answer,provider:model.provider,model:model.id,timestamp:Date.now()}}};
     }};
     const boot=async()=>Harness.open(await openNodeSqliteStorage(join(tmp,name+'.db')),{models,registry},ctx);
     return {boot,requests,gate,answer,models};
@@ -82,7 +83,7 @@ try {
     await assert.rejects(rename('x'.repeat(121)));
     const busy=await thread.submit(draft('Hello\n world'),ctx);
     const last=await h.commit(tx=>tx.latestEntryId(id),ctx);
-    assert.deepEqual(await list(),[{conversation:key,parent,at,unnamed:true,titleFailed:false,title:'Hello world',count:1,busy:true,answeredAt:0,last}]);
+    assert.deepEqual(await list(),[{conversation:key,parent,at,unnamed:true,titleFailed:false,title:'Hello world',count:1,busy:true,lastAnswer:0,answeredAt:0,last}]);
     const next={model:{provider:'other',modelId:'B'},thinkingLevel:'high'};
     await main.configure(next,ctx);
     assert.equal((await thread.agent(ctx)).model.modelId,'A');
@@ -98,6 +99,18 @@ try {
     assert.deepEqual(requests.at(-1),['local','A']);
     const [updated]=await list();
     assert.equal(updated.count,6);
+    assert.equal(item.lastAnswer,item.last);
+    assert.equal(updated.lastAnswer,updated.last);
+    assert.ok(updated.lastAnswer>item.lastAnswer);
+    Object.assign(gate,Promise.withResolvers());
+    await thread.submit(draft('Correction'),ctx);
+    const [pending]=await list();
+    assert.ok(pending.last>updated.last);
+    assert.deepEqual(pending,{...updated,count:7,last:pending.last,busy:true});
+    await thread.abort(ctx);
+    gate.resolve();
+    const [stopped]=await list();
+    assert.deepEqual(stopped,{...pending,busy:false});
     await rename('  New\n title ');
     const second=await branch(await h.commit(tx=>tx.latestEntryId(main.id),ctx));
     const other=await h.conversation(second,ctx);
@@ -132,7 +145,7 @@ try {
     assert.deepEqual(rows,cached);
     assert.equal(rows.length,2);
     assert.equal(rows[0].count,103);assert.equal(rows[0].title,'Chosen name');
-    assert.deepEqual(rows[1],{...updated,title:'New title',unnamed:false});
+    assert.deepEqual(rows[1],{...stopped,title:'New title',unnamed:false});
     const original=await open.durable.conversation(main.id,ctx);
     await original.configure({model:{provider:'local',modelId:'A'},thinkingLevel:null},ctx);
     // Simulate a pre-0.9.4 thread. Its own messages must survive a one-time cut.

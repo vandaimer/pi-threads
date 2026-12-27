@@ -12,8 +12,8 @@ export const contextReads=[
   ...contextMeter.read,
 ] as const;
 
-// Full schema v9; v8 omits dispatch only. Use distinct versions for other reduced builds.
-export const version=9;
+// Full schema v10. Use distinct versions for reduced wire schemas.
+export const version=10;
 export const methods={
   ...sourcePreview.methods,
   ...sendToThread.methods,

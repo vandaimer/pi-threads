@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show unread indicators only for final assistant answers. Sending a follow-up or stopping a turn without an answer leaves the previous read state intact.
+
 - Move read marks, badges, labels and the mark-read menu into an optional browser feature.
 
 - Isolate compact source previews and the permission to read excerpts.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 export default async function({page,alpha,locale}){
+  assert.equal(await page.locator('nav button[title="Other"] [role="img"]').count(),0);
   if(locale==='pt-BR'){
     assert.match(await page.locator('[data-populated="true"]').innerText(),/2 respostas · Não lida/);
     return;

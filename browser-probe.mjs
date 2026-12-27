@@ -22,7 +22,7 @@ const mocks=[
   'export const useHeld=()=>({kind:"ready",held:{can:{send:{branch:async args=>{window.calls.push(args);return "30"}}}}});',
   'export const useAction=()=>({run:async f=>({kind:"done",value:await f({})})});',
   'import {createThreadStatus} from "./features-web.tsx";export const Menu={},CheckIcon=ChevronRightIcon,uuidv7=()=>"",Composer={};',
-  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,last:12,count:2,busy:true,title:session.endsWith("1")?"Alpha "+"long ".repeat(20):"Beta"},{conversation:"18",parent:"1",at:99,last:100,count:1,title:"Other"}],status:createThreadStatus?.(session,()=>{})?.snapshot(),loading:false});'
+  'export const useThreads=session=>({items:[{conversation:"17",parent:"1",at:10,last:12,lastAnswer:12,answeredAt:100,count:2,busy:true,title:session.endsWith("1")?"Alpha "+"long ".repeat(20):"Beta"},{conversation:"18",parent:"1",at:99,last:100,lastAnswer:0,answeredAt:0,count:1,title:"Other"}],status:createThreadStatus?.(session,()=>{})?.snapshot(),loading:false});'
 ].join('\n');
 const contents=[
   'import {createRoot} from "react-dom/client";',
