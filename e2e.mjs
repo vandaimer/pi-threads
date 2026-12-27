@@ -63,7 +63,7 @@ const provider=http.createServer(async(req,res)=>{
 let browser,started=false,phase='setup';
 try{
   fs.mkdirSync(state);
-  copyPlugin(plugin);
+  copyPlugin(plugin,process.env.THREADS_INITIAL_SOURCE);
   await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
   fs.writeFileSync(join(state,'models.json'),JSON.stringify({providers:{fixture:{
     api:'openai-completions',baseUrl:'http://127.0.0.1:'+provider.address().port+'/v1',
@@ -346,6 +346,11 @@ try{
   assert.equal(await origin.count(),0);
   await page.locator('[data-transcript-user]').first().waitFor();
   phase='reinstall';
+  if(process.env.THREADS_REINSTALL_SOURCE){
+    fs.rmSync(plugin,{recursive:true});
+    fs.mkdirSync(plugin);
+    copyPlugin(plugin,process.env.THREADS_REINSTALL_SOURCE);
+  }
   cli('plugin','install',plugin,'--yes');
   await slot('rail').filter({hasText:'Renamed branch'}).waitFor();
   await slot('user').nth(userCount-1).waitFor({state:'attached'});
@@ -356,8 +361,8 @@ try{
     phase=path+' after reinstall';
     await verify();
   }
-  await slot('rail').filter({hasText:'Renamed branch'}).click();
-  await waitText(side,'Second message');
+  await slot('rail').filter({hasText:'Independent idea'}).click();
+  await waitText(side,'Independent idea');
   phase='concurrent main and thread runs';
   const mainStop=page.locator('[data-composer-stop]').first();
   const threadStop=side.locator('[data-composer-stop]');

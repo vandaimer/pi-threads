@@ -25,6 +25,22 @@ Installation through Pi Roam must be sufficient to enable every feature. Removin
 - Scope UI changes to the plugin lifecycle. Remove injected elements, styles, listeners, observers, timers and pending work on teardown. Restore any affected native UI and avoid duplicate controls on remount.
 - Removing behavior is separate from deleting user content. Never delete conversations as a side effect of unloading the plugin. Document any retained settings and data.
 
+## Optional features
+
+Keep feature-specific code, translations (`strings.ts` exporting `en` and `ptBR`) and tests in `features/<name>/`. Do not import a feature from core or from another feature. Compose only the relevant exports in `features-contract.ts` (wire schema and permissions), `features-worker.ts` (handlers) and `features-web.tsx` (the single optional contextual action). Keep web and worker dependencies separate. Core owns the default control and readers for persisted history.
+
+The existing commands discover `tests/*.test.mjs` (portable node:test), `tests/*.integration.mjs` and `tests/*.e2e.mjs` inside each feature. Integration and E2E modules default-export an async scenario receiving the shared fixture; an E2E scenario can return a post-reinstall check. Run one unit file with `node --test features/send-to-thread/tests/receipt.test.mjs`.
+
+To verify removal, make a disposable source copy, delete `features/send-to-thread/`, remove its imports and contributions in the three composition files and restore the core-only contract version (v8 for the current schema). Run all four commands in that copy. To exercise historical data, run this from the full checkout with trusted local source directories:
+
+```sh
+THREADS_INITIAL_SOURCE=/path/to/original-main \
+THREADS_REINSTALL_SOURCE=/path/to/core-only \
+THREADS_EXPECT_CORE_ONLY=1 npm run test:e2e
+```
+
+This creates tasks with the original plugin, then installs the reduced plugin over the same temporary history. It verifies the ordinary button with a draft and reopens the second task without its siblings.
+
 ## Before releasing
 
 Install the Git source on a disposable Pi using the Plugins page. Check the main composer and side menu, both languages, branching from human and agent messages, rename, read state, permissions, concurrent replies, source navigation and reopening after restart.

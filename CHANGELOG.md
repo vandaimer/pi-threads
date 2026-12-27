@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Isolate Send to Thread registration and discover its tests locally. Keep existing task cards readable without the send action.
+
 ## [0.12.1]
 
 - Fix Stop in the thread composer so you can interrupt a running turn and send a correction without stopping the main chat.
