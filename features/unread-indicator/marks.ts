@@ -1,6 +1,6 @@
 import type {ThreadInfo} from '../../contract.ts';
 
-type Row=Pick<ThreadInfo,'conversation'|'last'|'answeredAt'>;
+type Row=Pick<ThreadInfo,'conversation'|'lastAnswer'|'answeredAt'>;
 
 // One store per cached person/session catalog. Keep the original browser keys.
 export function readMarks(key:string,notify:()=>void){
@@ -20,13 +20,13 @@ export function readMarks(key:string,notify:()=>void){
     marks=next;
     return true;
   }
-  function mark({conversation:id,last}:Row){
-    if((marks.get(id)??0)>=last)return;
+  function mark({conversation:id,lastAnswer}:Row){
+    if((marks.get(id)??0)>=lastAnswer)return;
     const saved=stored(id);
-    if(saved<last){
-      try{localStorage.setItem(prefix+id,String(last))}catch{/* Private browsing or quota. */}
+    if(saved<lastAnswer){
+      try{localStorage.setItem(prefix+id,String(lastAnswer))}catch{/* Private browsing or quota. */}
     }
-    marks=new Map(marks).set(id,Math.max(last,saved));
+    marks=new Map(marks).set(id,Math.max(lastAnswer,saved));
     notify();
   }
   function shown(row:Row,at:number){
@@ -34,7 +34,7 @@ export function readMarks(key:string,notify:()=>void){
   }
   function snapshot(){
     const current=marks;
-    return {unread:({conversation,last}:Row)=>(current.get(conversation)??0)<last,mark,shown};
+    return {unread:({conversation,lastAnswer}:Row)=>(current.get(conversation)??0)<lastAnswer,mark,shown};
   }
   return {poll,snapshot};
 }

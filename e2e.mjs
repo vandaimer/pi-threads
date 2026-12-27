@@ -53,6 +53,7 @@ const provider=http.createServer(async(req,res)=>{
     res.end('data: [DONE]\n\n');
     return;
   }
+  if(!extra)for(const {module} of scenarios)await module.beforeReply?.(requests.at(-1));
   write({role:'assistant',content:extra?.content??'Synthetic reply '+calls.length+(calls.length===1?' **bold** [label](https://example.invalid/)\n### Heading\n'+' sample'.repeat(60):'')});
   write({},'stop');
   res.end('data: [DONE]\n\n');
@@ -247,6 +248,7 @@ try{
   assert.equal(await side.locator('[data-transcript-user]:visible,[data-transcript-answer]:visible').count(),0);
   await checkpoint('beforeIndependent');
   await send(editors.nth(1),'Independent idea');
+  await checkpoint('independentPending');
   await side.locator('[data-transcript-answer="final"]:visible').waitFor();
   await checkpoint('afterIndependent');
   assert.equal(requests.length,beforeNew+1);

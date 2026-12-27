@@ -31,7 +31,7 @@ Keep feature-specific code, translations (`strings.ts` exporting `en` and `ptBR`
 
 The existing commands discover `tests/*.test.mjs` (portable node:test), `tests/*.integration.mjs` and `tests/*.e2e.mjs` inside each feature. Integration and standalone E2E modules default-export an async scenario receiving the shared fixture; an E2E scenario can return a post-reinstall check. Run one unit file with `node --test features/send-to-thread/tests/receipt.test.mjs`.
 
-To verify removal, make a disposable source copy, delete `features/send-to-thread/`, remove its imports and contributions in the three composition files and set the matching contract version (v8 only if dispatch is the sole removed method; choose a fresh version for each different schema). Run all four commands in that copy. To exercise historical data, run this from the full checkout with trusted local source directories:
+To verify removal, make a disposable source copy, delete `features/send-to-thread/`, remove its imports and contributions in the three composition files and choose a fresh contract version for each different wire schema (v10 includes the last answer ID; v8 and v9 predate it). Run all four commands in that copy. To exercise historical data, run this from the full checkout with trusted local source directories:
 
 ```sh
 THREADS_INITIAL_SOURCE=/path/to/original-main \
@@ -43,7 +43,7 @@ This creates tasks with the original plugin, then installs the reduced plugin ov
 
 ### Context Meter
 
-Remove `features/context-meter/` and its import and contribution lines (`contextMeter.*`, `contextMeter(resolve)` and `component:ThreadMeter`) in the three composition files. Leave the empty registries in place. A build without `meter` needs a distinct wire version (not v8 or v9). The footer defaults to rendering nothing. E2E modules may export `beforeIndependent` and `afterIndependent` to check the same thread before and after its first message.
+Remove `features/context-meter/` and its import and contribution lines (`contextMeter.*`, `contextMeter(resolve)` and `component:ThreadMeter`) in the three composition files. Leave the empty registries in place. A build without `meter` needs a distinct wire version. The footer defaults to rendering nothing. E2E modules may export `beforeIndependent` and `afterIndependent` to check the same thread before and after its first message.
 
 ### Automatic Titles
 

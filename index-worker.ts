@@ -60,15 +60,15 @@ export function message(entry:EntryRecord){
 
 // Entries are append-only. Cache the scanned tail separately from the last
 // counted message (tool steps advance only the former). Never cache live state.
-type Summary={tail:EntryId;last?:EntryId;first?:string;count:number;answeredAt:number};
+type Summary={tail:EntryId;last?:EntryId;first?:string;count:number;lastAnswer:EntryId|0;answeredAt:number};
 const summaries=new WeakMap<OpenHarness['durable'],Map<ConversationId,Summary>>();
 
 async function history(tx:Tx,id:ConversationId,at:EntryId,cache:Map<ConversationId,Summary>) {
   const tail=await tx.latestEntryId(id)??at;
   const previous=cache.get(id);
   if (previous?.tail===tail) return previous;
-  const start=previous && previous.tail<=tail ? previous : {tail:at,count:0,answeredAt:0};
-  let {last,first,count,answeredAt}=start;
+  const start:Summary=previous && previous.tail<=tail ? previous : {tail:at,count:0,lastAnswer:0,answeredAt:0};
+  let {last,first,count,lastAnswer,answeredAt}=start;
   let cursor:Cursor|undefined;
   do {
     const page=await tx.scanEntries({conversationId:id,minEntryId:start.tail,order:'ascending'},100,cursor);
@@ -79,12 +79,15 @@ async function history(tx:Tx,id:ConversationId,at:EntryId,cache:Map<Conversation
       count++;
       last=e.id;
       const model=e.model?.[0];
-      answeredAt=model?.role==='assistant' && Number.isSafeInteger(model.timestamp) && model.timestamp>0 ? model.timestamp : 0;
+      if(model?.role==='assistant'){
+        lastAnswer=e.id;
+        answeredAt=Number.isSafeInteger(model.timestamp) && model.timestamp>0 ? model.timestamp : 0;
+      }
       if (first===undefined && e.kind===INPUT_ENTRY) first=text;
     }
     cursor=page.next;
   } while (cursor);
-  const summary={tail,count,last,first,answeredAt};
+  const summary={tail,count,last,first,lastAnswer,answeredAt};
   cache.set(id,summary);
   return summary;
 }
@@ -100,14 +103,14 @@ export async function listThreads(open:OpenHarness,main:ConversationKey,ctx:Cont
       for (const c of page.items) {
         const at=await origin(tx,conversationId(main),c);
         if (!at) continue;
-        const {count,last,first,answeredAt}=await history(tx,c.id,at,cache);
+        const {count,last,first,lastAnswer,answeredAt}=await history(tx,c.id,at,cache);
         if (!last) continue;
         const {title,task}=await tx.doc(ThreadTitle,c.id);
         const pending=!title&&task?await tx.task(task as TaskId):undefined;
         const unnamed=!title&&!!first&&(!pending||pending.state.status==='terminal');
         const live=await tx.doc(LiveDoc,c.id);
         const busy=!!(live.run || live.compactions?.length || (await tx.doc(InboxDoc,c.id)).items.length);
-        items.push({conversation:conversationKey(c.id),parent:main,at:(await tx.doc(ThreadOrigin,c.id)).snapshot===undefined?at:0,count,last,busy,answeredAt,unnamed,titleFailed:unnamed&&!!task,
+        items.push({conversation:conversationKey(c.id),parent:main,at:(await tx.doc(ThreadOrigin,c.id)).snapshot===undefined?at:0,count,last,busy,lastAnswer,answeredAt,unnamed,titleFailed:unnamed&&!!task,
           title:title || clip(first??'',72).trimEnd() || `Thread #${at}`});
       }
       cursor=page.next;

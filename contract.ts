@@ -9,7 +9,8 @@ export const Source=obj({at:entry,assistant:bool(),text:str({max:240})});
 export type Source=Static<typeof Source>;
 export const ThreadInfo=obj({
   conversation:ConversationKey,parent:ConversationKey,at:int<EntryId|0>({min:0}), // 0 = no source message
-  title:str({max:120}),unnamed:bool(),titleFailed:bool(),count:int({min:1}),busy:bool(),answeredAt:int({min:0}),last:entry,
+  title:str({max:120}),unnamed:bool(),titleFailed:bool(),count:int({min:1}),busy:bool(),last:entry,
+  lastAnswer:int<EntryId|0>({min:0}),answeredAt:int({min:0}),
 });
 export type ThreadInfo=Static<typeof ThreadInfo>;
 
