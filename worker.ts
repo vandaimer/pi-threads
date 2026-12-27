@@ -1,4 +1,4 @@
-import {featureHandlers} from './features-worker.ts';
+import {featureExtensions,featureHandlers} from './features-worker.ts';
 import {t} from './strings.ts';
 import {defineFacet,until,invalid,type Context} from '@earendil-works/pi-roam/v1';
 import {conversationId,conversationKey,type ConversationKey,type InputAuthor} from '@earendil-works/pi-roam/v1/harness';
@@ -9,7 +9,6 @@ import {syncIdle} from './sync.ts';
 import {contextExtension,focus} from './context.ts';
 import {independentThread,threadFor} from './fork.ts';
 import {excerpt,listThreads,renameThread,sources,ThreadOrigin,requireThread} from './index-worker.ts';
-import {titleExtension,suggest} from './titles.ts';
 
 export type Resolve=(ctx:Context)=>Promise<{open:OpenHarness;main:ConversationKey}>;
 export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
@@ -17,7 +16,7 @@ export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
 }>;
 
 export default defineFacet((host,facet)=>{
-  facet.contribute(HarnessPlugins,[titleExtension,contextExtension]);
+  facet.contribute(HarnessPlugins,[...featureExtensions,contextExtension]);
   host.serve(Threads,(_params,principal,_admitted,self)=>{
     const harness=self.registry(SessionHarness), settings=self.registry(SessionSettings);
     async function resolve(ctx:Context){
@@ -72,11 +71,6 @@ export default defineFacet((host,facet)=>{
         if(result==='unrelated')throw invalid('args',t.missing);
         if(result==='unavailable')throw invalid('args',t.noModel);
         return first&&result!=='busy';
-      },
-      async suggest({conversation,automatic},ctx){
-        const {open,main}=await resolve(ctx);
-        await open.ready(ctx);
-        return suggest(open,main,conversation,automatic,ctx);
       },
       async excerpt({conversation},ctx){
         const {open,main}=await resolve(ctx);

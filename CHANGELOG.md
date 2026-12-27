@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move title generation, notice, preferences and confirmation UI into an optional feature.
+
 - Isolate Context Meter behind optional read, worker and thread footer registrations.
 
 - Isolate Send to Thread registration and discover its tests locally. Keep existing task cards readable without the send action.

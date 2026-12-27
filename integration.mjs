@@ -35,9 +35,9 @@ try {
   const {independentThread,threadFor}=await import(plugin+'/fork.ts');
   const {listThreads,renameThread,sources,excerpt,ThreadOrigin}=await import(plugin+'/index-worker.ts');
   const {syncIdle}=await import(plugin+'/sync.ts');
-  const {titleExtension,suggest}=await import(plugin+'/titles.ts');
+  const {featureExtensions}=await import(plugin+'/features-worker.ts');
   const registry=createRegistry();
-  registry.install(titleExtension);
+  for(const extension of featureExtensions)registry.install(extension);
   const {contextExtension,focus}=await import(plugin+'/context.ts');
   registry.install(contextExtension);
   const requests=[];
@@ -106,27 +106,6 @@ try {
     const [updated]=await list();
     assert.equal(updated.count,6);
     console.log('OK: no implicit sync, busy deferred, unrelated fork excluded, idle sync, next model request');
-    const titles=[];
-    const ask=(auto=true)=>suggest(open,parent,key,auto,ctx);
-    let response=()=>{throw Error('offline')};
-    models.completeSimple=async(model,input,options)=>{
-      titles.push({model,input,options});
-      return response();
-    };
-    assert.equal(await ask(),false);
-    assert.equal(await ask(),false);
-    assert.equal(titles.length,1);
-    assert.equal((await list())[0].titleFailed,true);
-    assert.equal(titles[0].model.id,'B');
-    assert.deepEqual(JSON.parse(titles[0].input.messages[0].content),{root:'Root',first:'Hello world'});
-    assert.equal(titles[0].options.maxRetries,0);
-    assert.equal((await list())[0].title,'Hello world');
-    response=()=>({...answer,content:[{type:'text',text:'“Generated title”'}]});
-    assert.equal(await ask(false),true);
-    assert.equal((await list())[0].title,'Generated title');
-    assert.equal((await list())[0].unnamed,false);
-    assert.equal(await ask(false),false);
-    assert.equal(titles.length,2);
     await rename('  New\n title ');
     const second=await branch(await h.commit(tx=>tx.latestEntryId(main.id),ctx));
     const other=await h.conversation(second,ctx);
@@ -136,18 +115,8 @@ try {
     assert.ok(!/Root|PRIVATE/.test(JSON.stringify(quoted.messages)));
     await (await other.submit(draft('x'.repeat(400)),ctx)).wait(ctx);
     assert.equal((await list())[0].title,'x'.repeat(72));
-    const started=Promise.withResolvers(),pending=Promise.withResolvers();
-    response=()=>{started.resolve();return pending.promise};
-    const slow=suggest(open,parent,String(second),true,ctx);
-    await started.promise;
-    assert.equal((await list())[0].unnamed,false);
     await renameThread(open,parent,String(second),'Chosen name',ctx);
-    pending.resolve({...answer,content:[{type:'text',text:'Late title'}]});
-    assert.equal(await slow,false);
-    assert.equal(await suggest(open,parent,String(second),false,ctx),false);
-    assert.equal(titles.length,3);
     assert.equal((await list())[0].title,'Chosen name');
-    console.log('OK: failed title recovery, no regeneration and manual rename wins');
     await h.commit(async tx=>{
       const add=(target,content)=>tx.appendEntry(target,{kind:'pi.assistant',model:[{...answer,content}]});
       await add(generic.id,answer.content);
@@ -244,7 +213,7 @@ try {
     await db.commit(tx=>focus(tx,reset.id,chosen.id),ctx);
     assert.deepEqual(await reset.context(ctx),saved);
     for await(const {module} of featureModules('tests/*.integration.mjs'))
-      await module.default({plugin,open,main,original,ctx,db,base,seed,at,independent,saved});
+      await module.default({plugin,open,main,original,ctx,db,base,seed,at,independent,saved,write,models,answer,draft});
     console.log('OK: both source roles, no earlier history, one-time upgrade preserving thread replies and main context');
     console.log('OK: queued work retained old model; idle sync returned to A and cleared thinking');
     console.log('OK: index, pagination, busy status, ordering, fork and inheritance exclusions, clean excerpts, titles and SQLite reopen.');
