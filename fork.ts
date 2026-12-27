@@ -27,3 +27,16 @@ export async function threadFor(tx: Tx, main: ConversationId, at: EntryId) {
   await focus(tx,child.id,at,root);
   return child.id;
 }
+
+// Snapshot the history for on-demand reads, but never select a message or
+// reuse a sibling. The first visible context entry belongs to the child.
+export async function independentThread(tx:Tx,main:ConversationId){
+  const snapshot=await tx.latestEntryId(main);
+  const options={ownership:{kind:'ownerless' as const}};
+  const child=snapshot?await tx.forkConversation(main,snapshot,options):await tx.createConversation(options);
+  const boundary=await tx.appendEntry(child.id,{kind:'pithreads.core.independent',data:{},head:'self'});
+  Object.assign(await tx.doc(ThreadOrigin,child.id),{
+    thread:child.id,parent:main,snapshot:snapshot??0,at:boundary.id,boundary:boundary.id,initial:boundary.id
+  });
+  return child.id;
+}

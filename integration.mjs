@@ -33,7 +33,7 @@ try {
   const {Harness,createRegistry}=await import(base+'/packages/durable/dist/index.js');
   const {openNodeSqliteStorage}=await import(base+'/packages/durable/dist/storage/sqlite/node.js');
   const {inputDraft}=await import(root+'/dist/plugins/harness/contract.js');
-  const {threadFor}=await import(plugin+'/fork.ts');
+  const {independentThread,threadFor}=await import(plugin+'/fork.ts');
   const {listThreads,renameThread,sources,excerpt,ThreadOrigin}=await import(plugin+'/index-worker.ts');
   const {syncIdle}=await import(plugin+'/sync.ts');
   const {titleExtension,suggest}=await import(plugin+'/titles.ts');
@@ -55,6 +55,11 @@ try {
     const draft=text=>inputDraft({kind:'person',name:'Fixture',person:'00000000-0000-7000-8000-000000000001'},text,
       [{mention:{},content:[{type:'text',text:'PRIVATE MENTION'}]}],undefined,{messages:1,text:'PRIVATE CHAT'});
     const branch=at=>h.commit(tx=>threadFor(tx,main.id,at),ctx);
+    const initial=await h.commit(tx=>tx.latestEntryId(main.id),ctx);
+    const blank=await h.commit(tx=>independentThread(tx,main.id),ctx);
+    assert.equal(await h.commit(tx=>tx.latestEntryId(main.id),ctx),initial);
+    assert.deepEqual((await (await h.conversation(blank,ctx)).context(ctx)).messages,[]);
+    assert.deepEqual(await list(),[]);
     const run=await main.submit(draft('Root'),ctx);
     const at=await h.commit(tx=>tx.latestEntryId(main.id),ctx);
     const generic=await main.fork(at,{ownership:{kind:'ownerless'}},ctx);
@@ -212,6 +217,25 @@ try {
     const focused=await db.conversation(fresh,ctx);
     const actual=JSON.stringify((await focused.context(ctx)).messages);
     assert.ok(actual.includes('Earlier discussion')&&!/Chosen message|PRIVATE CHAT|Later discussion|Root/.test(actual));
+    const tip=await write('Not a source');
+    const start=()=>db.commit(tx=>independentThread(tx,main.id),ctx);
+    const [one,two]=await Promise.all([start(),start()]);
+    assert.notEqual(one,two);
+    const anchored=await db.commit(tx=>threadFor(tx,main.id,tip.id),ctx);
+    assert.ok(![one,two].includes(anchored));
+    assert.equal(await db.commit(tx=>syncIdle(tx,main.id,one),ctx),'unchanged');
+    const independent=await db.conversation(one,ctx);
+    assert.deepEqual((await independent.context(ctx)).messages,[]);
+    assert.equal(await excerpt(open,parent,String(one),ctx),'');
+    await (await independent.submit(draft('Separate topic'),ctx)).wait(ctx);
+    assert.equal(await db.commit(tx=>tx.latestEntryId(main.id),ctx),tip.id);
+    const [row]=await list();
+    assert.equal(row.conversation,String(one));
+    assert.equal(row.at,0);
+    assert.equal(row.count,2);
+    assert.equal(row.title,'Separate topic');
+    assert.ok(!(await list()).some(r=>r.conversation===String(two)));
+    console.log('OK: independent threads, distinct siblings, no main writes or inherited model messages');
     const reset=await original.fork(chosen.id,{ownership:{kind:'ownerless'}},ctx);
     await db.commit(async tx=>{
       Object.assign(await tx.doc(ThreadOrigin,reset.id),{thread:reset.id,parent:main.id,at:chosen.id});

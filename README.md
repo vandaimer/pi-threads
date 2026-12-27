@@ -1,8 +1,8 @@
-# Pi Threads
+# <img src="docs/brand/mark.svg" width="32" height="32" alt=""> Pi Threads
 
 **Ask Pi a side question without losing your place in the main conversation.**
 
-Pi Threads is an independent plugin for [Pi Roam](https://pi.dev/roam). Branch from your message or an answer from [Pi](https://pi.dev/), keep the same coding agent, and explore the follow-up in a side panel. The thread starts with the selected message, not the entire chat.
+Pi Threads is an independent plugin for [Pi Roam](https://pi.dev/roam). Start a separate conversation or branch from your message or an answer from [Pi](https://pi.dev/). Keep the same coding agent and explore the topic in a side panel.
 
 [Install](#install) · [Try it](#try-it) · [How context works](#how-context-works) · [Settings](#settings) · [Compatibility](#compatibility)
 
@@ -40,7 +40,9 @@ This installs the Pi Roam plugin, not an extension for the standalone Pi termina
 
 ### 1. Pick a message
 
-Ask Pi: **“Plan the search API rollout.”** Under the answer, choose **Reply in thread**. You can also branch from your own question.
+For a new topic, click **+** beside **Threads** in the main composer, or choose **Threads → New thread**. Type directly in the side panel. Nothing is posted to the main chat. Each new thread is separate and appears in the list after its first message.
+
+For a follow-up, ask Pi: **“Plan the search API rollout.”** Under the answer, choose **Reply in thread**. You can also branch from your own question.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/start-dark.png">
@@ -84,14 +86,24 @@ The reply count includes your follow-ups and Pi's answers, not the source or too
 
 ## How context works
 
+![A side thread branches from the selected message. Later main chat messages stay on the original path.](docs/brand/context.svg)
+
 | What you do | What Pi sees |
 | --- | --- |
-| Start a thread | The selected message, your follow-up, and the session's usual instructions and tools. |
+| New thread | Your first message and the usual session instructions and tools. Main chat history up to creation is available on demand, not sent by default. |
+| Reply in thread | The selected message, your follow-up, and the session's usual instructions and tools. |
 | Keep chatting there | The thread's own turns. Later changes in the main chat and replies in sibling threads are not added. |
 | Expand the source | No change to model context. This only changes the display. |
 | Ask about an earlier decision | Pi can read relevant messages from before the branch point, if the session allows it. |
 
-For example, try **“Check the main conversation for why we chose a 5% canary.”** Pi is instructed to consult earlier messages when asked or when essential information is missing. It uses Pi Roam's history reader through Code Mode. If those tools are unavailable, Pi is asked to request the missing detail rather than guess. Retrieved material can remain in the thread and count toward usage.
+Need more context? Ask Pi: **“Check the main chat. Why did we start with 5% of traffic?”** Pi can look up earlier messages on request or when essential information is missing.
+
+<details>
+<summary>History access and usage</summary>
+
+Pi uses Pi Roam's history reader through Code Mode. If those tools are unavailable, Pi is instructed to ask for the missing detail rather than guess. Retrieved material can remain in the thread and count toward usage.
+
+</details>
 
 **Threads share session permissions.** They are visible to other session participants. Tools can affect the same files as the main chat. A separate conversation is not a private sandbox.
 
@@ -112,7 +124,7 @@ Open your account and select **Your preferences → Pi Threads**. Owners can als
 </picture>
 
 - **Language:** English by default. Choose **Português (BR)** for Brazilian Portuguese. This changes the plugin interface, not Pi Roam or your messages.
-- **Automatic AI titles:** The first follow-up supplies a provisional name. When enabled, the session model gets up to 240 characters each from the source and first follow-up to suggest a title in the follow-up's language. No tools or chat messages are added.
+- **Automatic AI titles:** The first follow-up supplies a provisional name. When enabled, the session model gets up to 240 characters each from the source and first follow-up to suggest a title in the follow-up's language. Independent threads use only the first message. No tools or chat messages are added.
 - **Manual titles:** If automatic naming is off or failed, choose **••• → Generate AI title** and confirm the extra request. Failures are not retried automatically. Use **Rename** to override a title. Manual names are never replaced automatically.
 
 ### Model selection
@@ -122,7 +134,7 @@ Choose the provider, model and thinking level in the main conversation. With Con
 ## Compatibility
 
 - **Pi Roam:** 1.11.0 or 1.12.0, with Coding, Sessions, Transcript, Mentions, Harness and Preferences enabled. The 0.9.5 walkthrough was tested on 1.12.0.
-- **If inline controls are missing:** Open **Threads** from the main composer or the side area's **+** menu, select **New thread**, then choose the source. Inline controls depend on Pi Roam's message and session markup. Inactive sessions are discovered when opened.
+- **If inline controls are missing:** Open **Threads** from the main composer or the side area's **+** menu, select **From message**, then choose the source. Inline controls depend on Pi Roam's message and session markup. Inactive sessions are discovered when opened.
 - **Removal:** Disable or remove Pi Threads in the plugin manager. Its controls disappear without modifying Pi Roam files. Conversation history and browser preferences, including read markers and session hints, are preserved.
 
 [Contributing and tests](CONTRIBUTING.md) · [Design guidelines](DESIGN.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

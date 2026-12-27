@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.0]
+
+- Start independent threads from the main composer or the thread list without posting in the main chat.
+- Keep message-based replies and the source picker under **From message**. Independent threads start with empty model context and retain on-demand access to the main history up to creation.
+
 ## [0.9.5]
 
 - Use native Elanor controls and Pi Roam activity, loading and error indicators.
