@@ -37,7 +37,7 @@ export async function afterFirst({page,slot,calls,personal,closePersonal,button,
 }
 export async function secondSettings({page,calls}){
   assert.equal(calls.length,4);
-  if(!failTitle&&await automatic(page).getAttribute('aria-checked')==='true')await automatic(page).click();
+  if((await automatic(page).getAttribute('aria-checked')==='true')!==failTitle)await automatic(page).click();
 }
 export async function beforeOther({button}){
   assert.equal(await button('Entendi').count(),0);

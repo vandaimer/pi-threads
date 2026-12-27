@@ -285,14 +285,8 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,onShow
       stop={stop}
       send={async(parts,{whenBusy},ctx)=>{
         const requestId=uuidv7();
-        await sending.prepare({conversation},ctx);
-        let first=false;
-        if(configure&&beforeSubmit)first=await beforeSubmit(configure,{parent:main,conversation},ctx);
-        else if(configure&&afterFirstSend&&!busy&&!item&&threads.kind==='ready'){
-          // Without a pre-submit check, only name threads confirmed absent from the reply list.
-          const rows=await threads.held.can.read?.list({},ctx).catch(()=>undefined);
-          first=!!rows&&!rows.some(row=>row.conversation===conversation);
-        }
+        const first=await sending.prepare({conversation},ctx);
+        if(configure)await beforeSubmit?.(configure,{parent:main,conversation},ctx);
         ctx.abortSignal?.throwIfAborted();
         const result=await sender.submit({parts:[...parts],whenBusy,to:'agent',requestId},ctx);
         refresh();

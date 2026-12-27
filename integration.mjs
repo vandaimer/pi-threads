@@ -30,7 +30,7 @@ try {
   const plugin=join(tmp,'source');
   copyPlugin(plugin);
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
-  const {Harness,createRegistry}=await import(base+'/packages/durable/dist/index.js');
+  const {Harness,createRegistry,InboxDoc,LiveDoc}=await import(base+'/packages/durable/dist/index.js');
   const {openNodeSqliteStorage}=await import(base+'/packages/durable/dist/storage/sqlite/node.js');
   const {inputDraft}=await import(root+'/dist/plugins/harness/contract.js');
   const {independentThread,threadFor}=await import(plugin+'/fork.ts');
@@ -38,7 +38,7 @@ try {
   const {featureExtensions}=await import(plugin+'/features-worker.ts');
   const registry=createRegistry();
   for(const extension of featureExtensions)registry.install(extension);
-  const {contextExtension,focus}=await import(plugin+'/context.ts');
+  const {contextExtension,firstThreadInput,focus,prepareThread}=await import(plugin+'/context.ts');
   registry.install(contextExtension);
   function fixture(name){
     const requests=[];
@@ -71,6 +71,26 @@ try {
     assert.equal(id,again);
     assert.notEqual(id,generic.id);
     const key=String(id),thread=await h.conversation(id,ctx);
+    const firstSend=()=>open.durable.commit(tx=>prepareThread(tx,id,at),ctx);
+    assert.equal(await firstSend(),true);
+    // Exercise each busy guard before there is an input to disqualify the thread.
+    await h.commit(async tx=>{
+      const live=await tx.doc(LiveDoc,id),inbox=await tx.doc(InboxDoc,id);
+      live.run={};
+      assert.equal(await prepareThread(tx,id,at),false);
+      delete live.run;
+      live.compactions=[{}];
+      assert.equal(await prepareThread(tx,id,at),false);
+      delete live.compactions;
+      inbox.items.push({});
+      assert.equal(await prepareThread(tx,id,at),false);
+      inbox.items.pop();
+    },ctx);
+    await thread.configure({thinkingLevel:'low'},ctx);
+    await h.commit(async tx=>{
+      for(let i=0;i<101;i++)await tx.appendEntry(id,{kind:'fixture.metadata',data:{i}});
+    },ctx);
+    assert.equal(await firstSend(),true); // Retry without submitting.
     const seed=await thread.context(ctx);
     assert.equal(seed.head.head,at);
     assert.equal(seed.messages.length,1);
@@ -94,6 +114,8 @@ try {
     const [item]=await list();
     assert.ok(item.answeredAt>=answer.timestamp);assert.equal(item.count,4);assert.equal(item.busy,false);
     assert.equal((await thread.agent(ctx)).model.modelId,'A');
+    assert.equal(await firstSend(),false); // Input is on the second page.
+    assert.equal((await h.commit(tx=>firstThreadInput(tx,id,at),ctx)).id,last);
     const probe=await thread.submit(draft('Probe'),ctx);
     assert.equal((await probe.wait(ctx)).status,'done');
     assert.deepEqual(requests.at(-1),['local','A']);
@@ -141,6 +163,7 @@ try {
     assert.equal(older.next,0);
     const cached=await list();
     await h.close(ctx);open.durable=await boot();
+    assert.equal(await firstSend(),false);
     const rows=await list();
     assert.deepEqual(rows,cached);
     assert.equal(rows.length,2);
@@ -165,14 +188,14 @@ try {
     await (await old.submit(draft('Old thread reply'),ctx)).wait(ctx);
     const before=JSON.stringify((await old.context(ctx)).messages);
     assert.ok(before.includes('Earlier discussion'));
-    const prepare=()=>db.commit(tx=>focus(tx,old.id,chosen.id),ctx);
-    await prepare();
+    const prepare=()=>db.commit(tx=>prepareThread(tx,old.id,chosen.id),ctx);
+    assert.equal(await prepare(),false);
     const cut=await old.context(ctx);
     assert.equal(cut.head.head,chosen.id);
     assert.ok(!JSON.stringify(cut.messages).includes('Earlier discussion'));
     assert.ok(JSON.stringify(cut.messages).includes('Chosen message'));
     assert.ok(JSON.stringify(cut.messages).includes('Old thread reply'));
-    await prepare();
+    assert.equal(await prepare(),false);
     assert.equal((await old.context(ctx)).head.id,cut.head.id);
     await (await old.submit(draft('New thread reply'),ctx)).wait(ctx);
     assert.equal((await list()).find(row=>row.conversation===String(old.id)).count,4);
@@ -191,7 +214,10 @@ try {
     assert.ok(![one,two].includes(anchored));
     const independent=await db.conversation(one,ctx);
     assert.deepEqual((await independent.context(ctx)).messages,[]);
+    const independentAt=await db.commit(tx=>tx.latestEntryId(one),ctx);
+    assert.equal(await db.commit(tx=>prepareThread(tx,one,independentAt),ctx),true);
     await (await independent.submit(draft('Separate topic'),ctx)).wait(ctx);
+    assert.equal(await db.commit(tx=>prepareThread(tx,one,independentAt),ctx),false);
     assert.equal(await db.commit(tx=>tx.latestEntryId(main.id),ctx),tip.id);
     const [row]=await list();
     assert.equal(row.conversation,String(one));

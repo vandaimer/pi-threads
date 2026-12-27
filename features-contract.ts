@@ -12,8 +12,8 @@ export const contextReads=[
   ...contextMeter.read,
 ] as const;
 
-// Full schema v10. Use distinct versions for reduced wire schemas.
-export const version=10;
+// Full schema v11: prepare reports first-send eligibility; sync no longer returns it. Use distinct versions for reduced wire schemas.
+export const version=11;
 export const methods={
   ...sourcePreview.methods,
   ...sendToThread.methods,

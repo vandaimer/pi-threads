@@ -5,7 +5,7 @@ import {conversationId,conversationKey,type ConversationKey,type InputAuthor} fr
 import {admitBySessionAccess} from '@earendil-works/pi-roam/v1/worker';
 import {HarnessPlugins,SessionHarness,SessionSettings,type OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
 import {Threads} from './contract.ts';
-import {contextExtension,focus} from './context.ts';
+import {contextExtension,prepareThread} from './context.ts';
 import {independentThread,threadFor} from './fork.ts';
 import {listThreads,renameThread,sources,requireThread} from './index-worker.ts';
 
@@ -49,11 +49,10 @@ export default defineFacet((host,facet)=>{
       async prepare({conversation},ctx){
         const {open,main}=await resolve(ctx);
         await open.ready(ctx);
-        await open.durable.commit(async tx=>{
+        return open.durable.commit(async tx=>{
           const {id,at}=await requireThread(tx,main,conversation);
-          await focus(tx,id,at);
+          return prepareThread(tx,id,at);
         },ctx);
-        return null;
       },
       async list(_,ctx){
         const {open,main}=await resolve(ctx);

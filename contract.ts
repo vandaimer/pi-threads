@@ -23,7 +23,7 @@ export const Threads=threads.remote('threads',{
     ...features.methods,
     independent:method(obj({parent:ConversationKey}),ConversationKey),
     branch:method(obj({parent:ConversationKey,at:entry}),ConversationKey),
-    prepare:method(obj({conversation:ConversationKey})),
+    prepare:method(obj({conversation:ConversationKey}),bool()),
     ...features.modelMethods,
     rename:method(obj({conversation:ConversationKey,title:str({min:1,max:120})})),
     sources:method(obj({before:int({min:0})}),obj({items:arr(Source),next:int({min:0})})),

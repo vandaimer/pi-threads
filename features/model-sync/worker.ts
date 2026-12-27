@@ -3,7 +3,7 @@ import {AgentDoc,LiveDoc,InboxDoc,configure} from '@earendil-works/pi-roam/v1/wo
 import type {Tx, ConversationId} from '@earendil-works/pi-durable';
 import {invalid,type Context} from '@earendil-works/pi-roam/v1';
 import {conversationId} from '@earendil-works/pi-roam/v1/harness';
-import {origin,ThreadOrigin} from '../../index-worker.ts';
+import {origin} from '../../index-worker.ts';
 import {t} from '../../strings.ts';
 import type {Resolve} from '../../worker.ts';
 import type {SyncRequest} from './contract.ts';
@@ -31,16 +31,11 @@ export function modelSync(resolve:Resolve){
       await open.ready(ctx);
       const {open:active,main}=await resolve(ctx);
       if(open!==active||parent!==main||open.closing)throw invalid('args',t.main);
-      const {result,first}=await open.durable.commit(async tx=>{
-        const id=conversationId(conversation);
-        if(!Number.isSafeInteger(id)||!await tx.conversation(id))throw invalid('args',t.missing);
-        const marker=await tx.doc(ThreadOrigin,id);
-        const first=(await tx.latestEntryId(id)??0)<=(marker.initial??marker.at);
-        return {first,result:await syncIdle(tx,conversationId(main),id)};
-      },ctx);
+      const result=await open.durable.commit(tx=>
+        syncIdle(tx,conversationId(main),conversationId(conversation)),ctx);
       if(result==='unrelated')throw invalid('args',t.missing);
       if(result==='unavailable')throw invalid('args',en.noModel);
-      return first&&result!=='busy';
+      return null;
     },
   };
 }

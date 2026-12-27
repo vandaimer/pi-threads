@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Determine first sends in core, independently of Model Sync. Ignore metadata before the first user input and find that input across pages for title generation. Update the remote contract to v11 without changing stored history.
+
 - Run strict types, integration, browser, E2E and removal tests against Pi Roam 1.11.0 and 1.12.0 in CI. Reject new runtime import cycles in portable checks.
 
 - Check feature boundaries and automate full, single-feature removal, core-only and history compatibility tests.

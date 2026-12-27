@@ -36,7 +36,7 @@ export async function independentThread(tx:Tx,main:ConversationId){
   const child=snapshot?await tx.forkConversation(main,snapshot,options):await tx.createConversation(options);
   const boundary=await tx.appendEntry(child.id,{kind:'pithreads.core.independent',data:{},head:'self'});
   Object.assign(await tx.doc(ThreadOrigin,child.id),{
-    thread:child.id,parent:main,snapshot:snapshot??0,at:boundary.id,boundary:boundary.id,initial:boundary.id
+    thread:child.id,parent:main,snapshot:snapshot??0,at:boundary.id,boundary:boundary.id
   });
   return child.id;
 }

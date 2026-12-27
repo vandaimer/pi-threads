@@ -84,7 +84,7 @@ Delete `features/automatic-titles/` and its import and contribution lines in the
 
 ### Model Sync
 
-Delete `features/model-sync/` and its `modelSync` and `syncBeforeSubmit` import and contribution lines in the three composition files. Leave the optional slots and use a distinct wire version. Without synchronization the thread keeps its own model. The first-send hook can still run after a read-only check.
+Delete `features/model-sync/` and its `modelSync` and `syncBeforeSubmit` import and contribution lines in the three composition files. Leave the optional slots and use a distinct wire version. Without synchronization the thread keeps its own model. Core `prepare` reports first-send eligibility from committed child inputs, not the catalog or the optional model hook. Preparation does not reserve a send. Only after a successful submission may the UI request a title; the title worker deduplicates concurrent requests. Model Sync still requires Configure and can reject a submission before it reaches the host.
 
 ### Source Preview
 
