@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {ChatBubbleIcon,PickRow,RowList,RowNote,RowSheet,SwitchRow,ValueRow,useMe} from '@earendil-works/pi-roam/v1/web';
-import {useLanguage,useAutoTitles,setAutoTitles} from './preferences.ts';
+import {useShowEmojis,setShowEmojis,useLanguage,useAutoTitles,setAutoTitles} from './preferences.ts';
 import {ptBR} from './strings.ts';
 
 const languages=[
@@ -12,11 +12,14 @@ const languages=[
 function Fields({person}:{person:string}){
   const [t,setLanguage]=useLanguage(person);
   const automatic=useAutoTitles(person);
+  const emojis=useShowEmojis(person);
   return <RowList>
     <PickRow data={{'data-pithreads-language':''}} label={t.language}
       options={languages} value={t===ptBR?'pt-BR':'en'} onPick={setLanguage}/>
     <SwitchRow data={{'data-pithreads-auto':''}} label={t.autoTitles}
       description={t.titleCost} checked={automatic} onChange={on=>setAutoTitles(person,on)}/>
+    <SwitchRow data={{'data-pithreads-emojis':''}} label={t.showEmojis}
+      checked={emojis} onChange={on=>setShowEmojis(person,on)}/>
   </RowList>;
 }
 

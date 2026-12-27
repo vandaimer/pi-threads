@@ -50,7 +50,7 @@ const provider=http.createServer(async(req,res)=>{
     res.end('data: [DONE]\n\n');
     return;
   }
-  write({role:'assistant',content:title?'Generated topic '+calls.length:'Synthetic reply '+calls.length+(calls.length===1?' **bold** [label](https://example.invalid/)\n### Heading\n'+' sample'.repeat(60):'')});
+  write({role:'assistant',content:title?'🧪 Generated topic '+calls.length:'Synthetic reply '+calls.length+(calls.length===1?' **bold** [label](https://example.invalid/)\n### Heading\n'+' sample'.repeat(60):'')});
   write({},'stop');
   res.end('data: [DONE]\n\n');
 });
@@ -161,6 +161,14 @@ try{
     await action('Generate AI title').click();
     await button('Confirm and generate').click();
   }
+  const decorated=slot('rail').filter({hasText:'🧪 Generated topic 3'});
+  await decorated.waitFor();
+  await personal();
+  const emojis=page.locator('[data-pithreads-emojis]');
+  assert.equal(await emojis.getAttribute('aria-checked'),'true');
+  await emojis.click();
+  await closePersonal();
+  await decorated.waitFor({state:'detached'});
   await slot('rail').filter({hasText:'Generated topic 3'}).waitFor();
   await slot('answer').filter({hasText:'2 replies'}).waitFor();
   phase='request context';
@@ -187,6 +195,8 @@ try{
   phase='open preferences';
   await personal();
   if(!failTitle&&await automatic.getAttribute('aria-checked')==='true')await automatic.click();
+  assert.equal(await emojis.getAttribute('aria-checked'),'false');
+  await emojis.click();
   phase='language and human source';
   await language.click();
   await page.locator('[data-pick-option="pt-BR"]').click();

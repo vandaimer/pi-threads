@@ -91,7 +91,7 @@ try {
     await assert.rejects(rename('x'.repeat(121)));
     const busy=await thread.submit(draft('Hello\n world'),ctx);
     const last=await h.commit(tx=>tx.latestEntryId(id),ctx);
-    assert.deepEqual(await list(),[{conversation:key,parent,at,unnamed:true,titleFailed:false,title:'Hello world',count:1,busy:true,answeredAt:0,last}]);
+    assert.deepEqual(await list(),[{conversation:key,parent,at,unnamed:true,titleFailed:false,emoji:'',title:'Hello world',count:1,busy:true,answeredAt:0,last}]);
     const sync=target=>h.commit(tx=>syncIdle(tx,main.id,target),ctx);
     const next={model:{provider:'other',modelId:'B'},thinkingLevel:'high'};
     await main.configure(next,ctx);
@@ -131,13 +131,15 @@ try {
     assert.deepEqual(JSON.parse(titles[0].input.messages[0].content),{root:'Root',first:'Hello world'});
     assert.equal(titles[0].options.maxRetries,0);
     assert.equal((await list())[0].title,'Hello world');
-    response=()=>({...answer,content:[{type:'text',text:'“Generated title”'}]});
+    response=()=>({...answer,content:[{type:'text',text:'👩🏽‍💻 “Generated title”'}]});
     assert.equal(await ask(false),true);
     assert.equal((await list())[0].title,'Generated title');
+    assert.equal((await list())[0].emoji,'👩🏽‍💻');
     assert.equal((await list())[0].unnamed,false);
     assert.equal(await ask(false),false);
     assert.equal(titles.length,2);
     await rename('  New\n title ');
+    assert.equal((await list())[0].emoji,'');
     const second=await branch(await h.commit(tx=>tx.latestEntryId(main.id),ctx));
     const other=await h.conversation(second,ctx);
     const quoted=await other.context(ctx);

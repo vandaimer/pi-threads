@@ -20,7 +20,7 @@ import {ThreadMeter} from './thread-meter.tsx';
 import {Origin} from './origin.tsx';
 import {PersonalSettings,PiSettingsRow} from './settings.tsx';
 import {Inline,Rail,useSelection,useActiveThread} from './inline.tsx';
-import {useLanguage,useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
+import {displayTitle,useShowEmojis,useLanguage,useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
 import styles from './threads.module.css';
 
 const messages=threadsPlugin.messages({en:{title:'Threads',preferences:'Pi Threads'}});
@@ -63,6 +63,7 @@ function Panel({session}:SidePartProps<undefined>){
 
 function Browser({session,main,person}:Props){
   const [t]=useLanguage(person);
+  const emojis=useShowEmojis(person);
   const automatic=useAutoTitles(person);
   const [notice,setNotice]=useState(false);
   const [selected,select]=useState<Address>();
@@ -125,7 +126,7 @@ function Browser({session,main,person}:Props){
         disabled={branch.pending} onClick={()=>{select(undefined);setPicking(false);catalog.refresh()}}>
         <ArrowBackIcon/>
       </IconButton>}
-      {selected&&read?<Title key={selected.conversation} item={item} t={t}
+      {selected&&read?<Title emojis={emojis} key={selected.conversation} item={item} t={t}
         session={session} main={main} at={selected.at}
         mark={item&&catalog.unread(item)?()=>catalog.markRead(item):undefined}
         generate={configure&&item?.unnamed&&(!automatic||item.titleFailed)?generate:undefined}
@@ -158,7 +159,7 @@ function Browser({session,main,person}:Props){
           const existing=catalog.items.find(row=>row.at===source.at);
           return <Button hierarchy="tertiary" className={styles.row} key={source.at} disabled={branch.pending||!send}
             onClick={()=>existing?open(existing):void choose(source.at)}>
-            <small>{source.assistant?t.agent:t.user} · #{source.at}{existing?' · '+existing.title:''}</small>
+            <small>{source.assistant?t.agent:t.user} · #{source.at}{existing?' · '+displayTitle(existing,emojis):''}</small>
             <span className={styles.preview} dir="auto">{source.text||t.attachment}</span>
           </Button>;
         })}
@@ -171,7 +172,7 @@ function Browser({session,main,person}:Props){
           </EmptyState.Copy></EmptyState.Body>
         </EmptyState.Root>)}
         {catalog.items.map(row=><Button hierarchy="tertiary" key={row.conversation} className={styles.row} onClick={()=>open(row)}>
-          <span dir="auto">{row.title}</span>
+          <span dir="auto">{displayTitle(row,emojis)}</span>
           <small>{row.count} {row.count===1?t.reply:t.replies}{row.busy&&<span role="img" aria-label={t.busy.replace(/^ · /,'')}><WorkingMark working/></span>}
             {catalog.unread(row)&&<strong> · {t.unread}</strong>}</small>
         </Button>)}
@@ -180,9 +181,9 @@ function Browser({session,main,person}:Props){
   </div>;
 }
 
-function Title({item,t,rename,generate,session,main,at,mark}:{
+function Title({emojis,item,t,rename,generate,session,main,at,mark}:{
   session:SessionId;main:ConversationKey;at:Address['at'];mark:(()=>void)|undefined;
-  item:ThreadInfo|undefined;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];generate:(()=>Promise<boolean>)|undefined;
+  emojis:boolean;item:ThreadInfo|undefined;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];generate:(()=>Promise<boolean>)|undefined;
 }){
   const [draft,setDraft]=useState<string>();
   const [saving,setSaving]=useState(false);
@@ -202,7 +203,7 @@ function Title({item,t,rename,generate,session,main,at,mark}:{
     }
   },[draft,confirm,saving]);
   if(draft===undefined||!rename||!item)return <>
-    <strong className={styles.threadTitle} dir="auto" title={item?.title}>{item?.title||t.newThread}</strong>
+    <strong className={styles.threadTitle} dir="auto" title={item?.title}>{item?displayTitle(item,emojis):t.newThread}</strong>
     {!!(at||mark||(item&&rename)||generate)&&<Menu.Root>
       <Menu.Trigger ref={trigger} render={<IconButton/>} aria-label={t.options} title={t.options} disabled={saving}>
         <MoreHorizIcon/>

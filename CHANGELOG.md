@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Show a contextual emoji alongside new AI titles, with a personal switch to hide it.
+
 ## [0.12.0]
 
 - Send plain text straight from the main composer to a background thread without starting a main turn.

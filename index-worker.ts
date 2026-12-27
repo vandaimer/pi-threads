@@ -11,7 +11,7 @@ export const ThreadOrigin = defineDoc<{thread:number;parent:number;at:number;dir
   kind:'pithreads.core.origin',version:1,scope:'conversation',history:'latest',fork:'initial',
   initial:()=>({thread:0,parent:0,at:0}),checkpointWhen:()=>true,
 });
-export const ThreadTitle = defineDoc<{title:string;task?:number;generated?:boolean}>({
+export const ThreadTitle = defineDoc<{title:string;task?:number;generated?:boolean;emoji?:string}>({
   kind:'pithreads.core.title',version:1,scope:'conversation',history:'latest',fork:'initial',
   initial:()=>({title:''}),checkpointWhen:()=>true,
 });
@@ -115,13 +115,13 @@ export async function listThreads(open:OpenHarness,main:ConversationKey,ctx:Cont
         if (!at) continue;
         const {count,last,first,answeredAt}=await history(tx,c.id,at,cache);
         if (!last) continue;
-        const {title,task}=await tx.doc(ThreadTitle,c.id);
+        const {title,task,emoji=''}=await tx.doc(ThreadTitle,c.id);
         const pending=!title&&task?await tx.task(task as TaskId):undefined;
         const unnamed=!title&&!!first&&(!pending||pending.state.status==='terminal');
         const live=await tx.doc(LiveDoc,c.id);
         const busy=!!(live.run || live.compactions?.length || (await tx.doc(InboxDoc,c.id)).items.length);
         items.push({conversation:conversationKey(c.id),parent:main,at:(await tx.doc(ThreadOrigin,c.id)).snapshot===undefined?at:0,count,last,busy,answeredAt,unnamed,titleFailed:unnamed&&!!task,
-          title:title || clip(first??'',72).trimEnd() || `Thread #${at}`});
+          emoji,title:title || clip(first??'',72).trimEnd() || `Thread #${at}`});
       }
       cursor=page.next;
     } while (cursor);
@@ -150,5 +150,6 @@ export async function renameThread(open:OpenHarness,main:ConversationKey,convers
     const doc=await tx.doc(ThreadTitle,id);
     doc.title=text;
     doc.generated=false;
+    doc.emoji='';
   },ctx);
 }
