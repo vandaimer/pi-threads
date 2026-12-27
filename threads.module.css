@@ -7,7 +7,7 @@
   min-block-size:0;
   gap:8px;
 }
-.toolbar,.edit,.bar {
+.toolbar,.edit {
   display:flex;
   align-items:center;
   flex-wrap:wrap;
@@ -31,31 +31,6 @@
 }
 .edit,.edit input { flex:1; min-inline-size:0; }
 .edit .error { flex-basis:100%; margin:0; }
-.notice {
-  margin-inline:8px;
-  padding:10px 12px;
-  border-radius:var(--semantic-dimension-radius-small);
-  overflow-wrap:anywhere;
-  font:var(--semantic-typography-ui-secondary);
-}
-.notice {
-  display:grid;
-  gap:6px;
-  background:var(--semantic-color-background-fill-secondary);
-  color:var(--semantic-color-text-secondary);
-  overflow:auto;
-  max-block-size:45%;
-}
-.notice strong {
-  display:flex;
-  align-items:center;
-  gap:6px;
-  color:var(--semantic-color-text-primary);
-}
-.notice svg { flex:none; color:var(--semantic-color-icon-information); }
-.toolbar .notice { flex-basis:100%; margin:4px 0 0; max-block-size:35vh; }
-.bar { justify-content:flex-end; gap:6px; }
-.bar button { max-inline-size:100%; white-space:normal; }
 .error {
   color:var(--semantic-color-text-negative);
   max-block-size:25vh;
@@ -90,7 +65,6 @@
   overflow-wrap:anywhere;
 }
 .row small { font:var(--semantic-typography-ui-secondary); color:var(--semantic-color-text-secondary); }
-.row strong { color:var(--semantic-color-text-link); }
 .preview {
   display:-webkit-box;
   -webkit-line-clamp:3;

@@ -1,11 +1,11 @@
-import {useComposerAction,ThreadFooter} from './features-web.tsx';
+import {type ThreadStatus,TranscriptPreview,beforeSubmit,ThreadFooter,useComposerAction,useThreadExtras,useAfterFirstSend,type ThreadOption} from './features-web.tsx';
 import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {Mentions} from '@earendil-works/pi-roam/v1/mentions';
 import {AgentConversation} from '@earendil-works/pi-roam/v1/sessions';
 import {preferenceSection} from '@earendil-works/pi-roam/v1/web/preferences';
-import {PiSettings,ErrorLine,ArrowBackIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,AutoAwesomeIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
+import {PiSettings,ErrorLine,ArrowBackIcon,RefreshIcon,AddIcon,ReplyIcon,CheckIcon,CloseIcon,Menu,MoreHorizIcon,EditIcon,ChatBubbleIcon,plugin,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {useMainConversation} from '@earendil-works/pi-roam/v1/web/sessions';
 import {entryRenderer,type EntryRendererProps,composerPart,type ComposerButtonProps,SessionParts,sidePart,type SessionPartProps,type SidePartProps,Transcript,Composer,
   WorkingMark,TranscriptDock,AttachDrop,type ComposerHandle,TranscriptEntryLink,useSessionSide} from '@earendil-works/pi-roam/v1/web/transcript';
@@ -16,10 +16,9 @@ import {useThreads} from './catalog.tsx';
 import {en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
 import {originText} from './origin-text.ts';
-import {Origin} from './origin.tsx';
 import {PersonalSettings,PiSettingsRow} from './settings.tsx';
 import {Inline,Rail,useSelection,useActiveThread} from './inline.tsx';
-import {useLanguage,useAutoTitles,enabled,setAutoTitles,claimNotice} from './preferences.ts';
+import {useLanguage} from './preferences.ts';
 import styles from './threads.module.css';
 
 const messages=threadsPlugin.messages({en:{title:'Threads',preferences:'Pi Threads'}});
@@ -86,8 +85,6 @@ function Panel({session}:SidePartProps<undefined>){
 
 function Browser({session,main,person}:Props){
   const [t]=useLanguage(person);
-  const automatic=useAutoTitles(person);
-  const [notice,setNotice]=useState(false);
   const [selected,select]=useState<Address>();
   useActiveThread(session,person,selected?.conversation);
   const [picking,setPicking]=useState(false);
@@ -128,16 +125,7 @@ function Browser({session,main,person}:Props){
   }
   const item=catalog.items.find(i=>i.conversation===selected?.conversation);
   const configure=can?.configure;
-  const suggest=useAction(configure);
-  useEffect(()=>{
-    if(selected&&configure&&automatic&&!item&&!catalog.loading&&!catalog.error&&claimNotice(person))setNotice(true);
-  },[selected,configure,automatic,item,catalog.loading,catalog.error,person]);
-  async function generate(){
-    if(!selected||!configure)return false;
-    const result=await suggest.run(ctx=>configure.suggest({conversation:selected.conversation,automatic:false},ctx));
-    catalog.refresh();
-    return result.kind==='done'&&result.value;
-  }
+  const extras=useThreadExtras({person,configure,selected,item,catalog});
   const unavailable=hold.kind==='unavailable'||hold.kind==='failed'||(hold.kind==='ready'&&!read);
   const error=unavailable?(hold.kind==='ready'?t.denied:t.unavailable):
     catalog.error===en.denied?t.denied:catalog.error===en.unavailable?t.unavailable:
@@ -150,8 +138,8 @@ function Browser({session,main,person}:Props){
       </IconButton>}
       {selected&&read?<Title key={selected.conversation} item={item} t={t}
         session={session} main={main} at={selected.at}
-        mark={item&&catalog.unread(item)?()=>catalog.markRead(item):undefined}
-        generate={configure&&item?.unnamed&&(!automatic||item.titleFailed)?generate:undefined}
+        statusMenu={item?catalog.status?.menu(item,t.localeCode):null}
+        option={extras?.option}
         rename={catalog.rename}/> : <>
         {picking?<strong className={styles.threadTitle}>{t.fromMessage}</strong>:
           send&&read&&<>
@@ -162,16 +150,10 @@ function Browser({session,main,person}:Props){
           onClick={()=>{if(unavailable)setRetake(true);catalog.refresh();setBefore(0);reload(n=>n+1)}}><RefreshIcon/></IconButton>
       </>}
     </header>
-    {configure&&automatic&&notice&&selected&&<div className={styles.notice} role="status">
-      <strong><AutoAwesomeIcon/>{t.autoNotice}</strong><span>{t.autoDetail}</span>
-      <div className={styles.bar}>
-        <Button density="compact" hierarchy="tertiary" onClick={()=>{setAutoTitles(person,false);setNotice(false)}}>{t.disable}</Button>
-        <Button density="compact" hierarchy="secondary" onClick={()=>setNotice(false)}>{t.gotIt}</Button>
-      </div>
-    </div>}
+    {extras?.notice}
     {error&&<div className={styles.error}><ErrorLine text={error}/></div>}
     {!read ? !error&&<Loading label={t.loading}/> : selected ?
-      <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} markRead={catalog.markRead}/>
+      <Conversation at={selected.at} t={t} key={selected.conversation} session={session} conversation={selected.conversation} main={main} person={person} item={item} refresh={catalog.refresh} onShown={catalog.status?.shown}/>
     : <div className={styles.list}>
       {picking ? <>
         <div className={styles.prompt}>{t.pick}</div>
@@ -196,16 +178,16 @@ function Browser({session,main,person}:Props){
         {catalog.items.map(row=><Button hierarchy="tertiary" key={row.conversation} className={styles.row} onClick={()=>open(row)}>
           <span dir="auto">{row.title}</span>
           <small>{row.count} {row.count===1?t.reply:t.replies}{row.busy&&<span role="img" aria-label={t.busy.replace(/^ · /,'')}><WorkingMark working/></span>}
-            {catalog.unread(row)&&<strong> · {t.unread}</strong>}</small>
+            {catalog.status?.label(row,t.localeCode,true)}</small>
         </Button>)}
       </>}
     </div>}
   </div>;
 }
 
-function Title({item,t,rename,generate,session,main,at,mark}:{
-  session:SessionId;main:ConversationKey;at:Address['at'];mark:(()=>void)|undefined;
-  item:ThreadInfo|undefined;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];generate:(()=>Promise<boolean>)|undefined;
+function Title({item,t,rename,option,session,main,at,statusMenu}:{
+  session:SessionId;main:ConversationKey;at:Address['at'];statusMenu:ReturnType<ThreadStatus['menu']>|undefined;
+  item:ThreadInfo|undefined;t:typeof en;rename:ReturnType<typeof useThreads>['rename'];option:ThreadOption|undefined;
 }){
   const [draft,setDraft]=useState<string>();
   const [saving,setSaving]=useState(false);
@@ -226,7 +208,7 @@ function Title({item,t,rename,generate,session,main,at,mark}:{
   },[draft,confirm,saving]);
   if(draft===undefined||!rename||!item)return <>
     <strong className={styles.threadTitle} dir="auto" title={item?.title}>{item?.title||t.newThread}</strong>
-    {!!(at||mark||(item&&rename)||generate)&&<Menu.Root>
+    {!!(at||statusMenu||(item&&rename)||option)&&<Menu.Root>
       <Menu.Trigger ref={trigger} render={<IconButton/>} aria-label={t.options} title={t.options} disabled={saving}>
         <MoreHorizIcon/>
       </Menu.Trigger>
@@ -236,31 +218,18 @@ function Title({item,t,rename,generate,session,main,at,mark}:{
             {!!at&&<TranscriptEntryLink session={session} conversation={main} entry={at}>
               {href=><Menu.LinkItem href={href} icon={<ReplyIcon/>}>{t.source}</Menu.LinkItem>}
             </TranscriptEntryLink>}
-            {mark&&<Menu.Item icon={<CheckIcon/>} onClick={mark}>{t.read}</Menu.Item>}
+            {statusMenu}
             {item&&rename&&<Menu.Item icon={<EditIcon/>} onClick={()=>{setDraft(item.title);setConfirm(false);setError(false)}}>
               {t.rename}
             </Menu.Item>}
-            {generate&&<Menu.Item icon={<AutoAwesomeIcon/>} onClick={()=>{setConfirm(true);setError(false)}}>
-              {t.generate}
+            {option&&<Menu.Item icon={option.icon} onClick={()=>{setConfirm(true);setError(false)}}>
+              {option.label}
             </Menu.Item>}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>}
-    {confirm&&generate&&<div className={styles.notice} onKeyDown={e=>{
-      if(e.key==='Escape'&&!saving){closeEditor();e.stopPropagation()}
-    }}>
-      <span>{at?t.confirmTitle:t.confirmIndependent}</span>
-      <div className={styles.bar}>
-        <Button hierarchy="tertiary" density="compact" autoFocus disabled={saving} onClick={closeEditor}>{t.cancel}</Button>
-        <Button hierarchy="primary" density="compact" pending={saving} onClick={async()=>{
-          setSaving(true);setError(false);
-          try{if(await generate())closeEditor();else setError(true)}
-          catch{setError(true)}finally{setSaving(false)}
-        }}>{saving?t.generating:t.confirm}</Button>
-      </div>
-      {error&&<span className={styles.error} role="alert">{t.failedTitle}</span>}
-    </div>}
+    {confirm&&option&&option.editor({close:closeEditor,saving,setSaving})}
   </>;
   return <form className={styles.edit} onKeyDown={event=>{
     if(event.key==='Escape'&&!event.nativeEvent.isComposing&&!saving){event.stopPropagation();closeEditor()}
@@ -278,13 +247,13 @@ function Title({item,t,rename,generate,session,main,at,mark}:{
   </form>;
 }
 
-function Conversation({session,conversation,at,t,main,person,item,refresh,markRead}:SessionPartProps & {
-  at:ThreadInfo['at'];t:typeof en;main:ConversationKey;person:string;refresh:()=>void;item:ThreadInfo|undefined;markRead:(row:ThreadInfo)=>void;
+function Conversation({session,conversation,at,t,main,person,item,refresh,onShown}:SessionPartProps & {
+  at:ThreadInfo['at'];t:typeof en;main:ConversationKey;person:string;refresh:()=>void;item:ThreadInfo|undefined;onShown:ThreadStatus['shown']|undefined;
 }){
   const [shown,setShown]=useState(0);
   useEffect(()=>{
-    if(item&&item.answeredAt>0&&item.answeredAt===shown)markRead(item);
-  },[shown,item,markRead]);
+    if(item)onShown?.(item,shown);
+  },[shown,item,onShown]);
   const feed=useHeld(AgentConversation,{session,conversation},viewFields);
   const threads=useHeld(Threads,{session},none);
   const mentions=useHeld(Mentions,{session,conversation},none);
@@ -294,7 +263,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
   const view=feed.kind==='ready'?feed.held.data.view as {entries?:{id:number}[];docs?:{'pi.live'?:{run?:unknown}}}|null:null;
   const busy=view?.docs?.['pi.live']?.run!==undefined;
   const configure=threads.kind==='ready'?threads.held.can.configure:undefined;
-  const title=useAction(configure);
+  const afterFirstSend=useAfterFirstSend(person,configure,refresh);
   const sending=threads.kind==='ready'?threads.held.can.send:undefined;
   const writes=sender!==undefined&&!!sending;
   const stop=busy?can?.stop?.abort:undefined;
@@ -308,8 +277,8 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
   },[at,writes]);
   if(feed.kind==='unavailable'||feed.kind==='failed')return <div className={styles.error} role="alert">{t.missing}</div>;
   return <AttachDrop to={composer}><div ref={pane} data-pi-threads-conversation="" className={styles.pane}>
-    {!!at&&<Origin pane={pane} session={session} conversation={conversation} at={at} t={t}/>}
-    <Transcript onShown={at=>setShown(at)} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
+    {!!at&&TranscriptPreview&&<TranscriptPreview pane={pane} session={session} conversation={conversation} at={at} locale={t.localeCode}/>}
+    <Transcript onShown={setShown} session={session} conversation={conversation} onQuote={writes?q=>composer.current?.quote(q):undefined}/>
     {writes&&<TranscriptDock><Composer
       draft={session+'/'+conversation} where={{workspace:session,session,conversation}} ref={composer}
       check={check?((asked,ctx)=>check({mentions:[...asked]},ctx)):undefined}
@@ -317,15 +286,17 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
       send={async(parts,{whenBusy},ctx)=>{
         const requestId=uuidv7();
         await sending.prepare({conversation},ctx);
-        const first=configure&&await configure.sync({parent:main,conversation},ctx);
+        let first=false;
+        if(configure&&beforeSubmit)first=await beforeSubmit(configure,{parent:main,conversation},ctx);
+        else if(configure&&afterFirstSend&&!busy&&!item&&threads.kind==='ready'){
+          // Without a pre-submit check, only name threads confirmed absent from the reply list.
+          const rows=await threads.held.can.read?.list({},ctx).catch(()=>undefined);
+          first=!!rows&&!rows.some(row=>row.conversation===conversation);
+        }
         ctx.abortSignal?.throwIfAborted();
         const result=await sender.submit({parts:[...parts],whenBusy,to:'agent',requestId},ctx);
         refresh();
-        // Keep the paid follow-up separate: a title failure must never reject a sent message.
-        if(first&&configure&&enabled(person)){
-          void title.run(taskCtx=>configure.suggest({conversation,automatic:true},taskCtx))
-            .then(refresh,()=>{});
-        }
+        if(first)afterFirstSend?.(conversation);
         return result;
       }}/></TranscriptDock>}
     <ThreadFooter session={session} conversation={conversation} locale={t.localeCode} at={at} busy={busy} tail={view?.entries?.at(-1)?.id??0}/>

@@ -1,4 +1,4 @@
-/* Only Origin inserts this slot, inside the verified side transcript. The slot
+/* Only SourcePreview inserts this slot, inside the verified side transcript. The slot
    also exists for short messages, which keep their original native row. */
 [data-pi-threads-conversation] [data-transcript] [data-row-key]:has(~ [data-row-key] > [data-pi-threads-slot="origin"]) {
   display:none;

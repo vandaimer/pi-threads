@@ -84,7 +84,7 @@ export function Inline({session,conversation,show}:{show:()=>void}&SessionPartPr
         if(result.kind==='done'&&mounted.get(frame)===target)target.open({at,conversation:result.value});
       }}><SubdirectoryArrowRightIcon aria-hidden/>
       <span>{row?<>{row.count} {row.count===1?t.reply:t.replies}
-        {catalog.unread(row)&&<strong> · {t.unread}</strong>}</>:t.respond}</span>
+        {catalog.status?.label(row,t.localeCode)}</>:t.respond}</span>
       {row?.busy&&<Working label={t.busy}/>}
     </button>,node,key+':'+i);
   })}</>;
@@ -124,12 +124,11 @@ function Tree({session,parent}:{session:SessionId;parent:HTMLElement}){
     }catch{/* No persistent hints without browser storage. */}
   },[active,hint,catalog.items.length,catalog.loading,catalog.error]);
   if(!person||(!catalog.items.length&&remembered!==hint))return null;
-  const dot=<strong role="img" className={styles.dot} title={t.unread} aria-label={t.unread}/>;
   return <div className={styles.tree}>
     <button type="button" aria-expanded={expanded} onClick={()=>setFold(!expanded)}>
       {expanded?<KeyboardArrowDownIcon aria-hidden/>:<ChevronRightIcon aria-hidden/>}
       <span className={styles.name}>Threads{catalog.items.length?' · '+catalog.items.length:''}</span>
-      {!expanded&&catalog.items.some(catalog.unread)&&dot}
+      {!expanded&&catalog.status?.badge(catalog.items,t.localeCode)}
     </button>
     {expanded&&catalog.loading&&<small role="status"><WorkingMark working/> {t.loading}</small>}
     {expanded&&catalog.error&&<button type="button" onClick={catalog.refresh}>{t.refresh}</button>}
@@ -143,7 +142,7 @@ function Tree({session,parent}:{session:SessionId;parent:HTMLElement}){
     }}>
       <span className={styles.name}>{item.title}</span>
       {item.busy&&<Working label={t.busy}/>}
-      {catalog.unread(item)&&dot}
+      {catalog.status?.badge([item],t.localeCode)}
     </button>)}
   </div>;
 }

@@ -36,13 +36,13 @@ export async function requireThread(tx:Tx,main:ConversationKey,key:ConversationK
 }
 
 function clean(text:string) {return text.replace(/\s+/gu,' ').trim()}
-function clip(text:string,limit:number) {
+export function clip(text:string,limit:number) {
   return text.slice(0,limit).replace(/[\uD800-\uDBFF]$/u,'');
 }
 
 // undefined = not a message. An attachment-only input still counts. Match the
 // sessions reporter's final-answer test, but never include thinking in previews.
-function rawMessage(entry:EntryRecord):string|undefined {
+export function rawMessage(entry:EntryRecord):string|undefined {
   const m=entry.model?.[0];
   if (entry.kind===INPUT_ENTRY && m?.role==='user' && inputAuthor(entry)?.kind==='person') {
     if (typeof m.content==='string') return '';
@@ -56,19 +56,6 @@ function rawMessage(entry:EntryRecord):string|undefined {
 export function message(entry:EntryRecord){
   const text=rawMessage(entry);
   return text===undefined?undefined:clip(clean(text),240);
-}
-
-// Only the saved origin of a verified thread. Keep line breaks for the preview.
-export async function excerpt(open:OpenHarness,main:ConversationKey,key:ConversationKey,ctx:Context){
-  return open.durable.commit(async tx=>{
-    const {id,at}=await requireThread(tx,main,key);
-    if((await tx.doc(ThreadOrigin,id)).snapshot!==undefined)return '';
-    const page=await tx.scanEntries({conversationId:conversationId(main),minEntryId:at,maxEntryId:at},1);
-    const entry=page.items[0];
-    const text=entry&&rawMessage(entry)?.trim();
-    if(!text||(text.length<180&&text.split('\n').length<=4))return '';
-    return clip(text,600);
-  },ctx);
 }
 
 // Entries are append-only. Cache the scanned tail separately from the last

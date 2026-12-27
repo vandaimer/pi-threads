@@ -1,15 +1,13 @@
-import {featureHandlers} from './features-worker.ts';
+import {featureExtensions,featureHandlers} from './features-worker.ts';
 import {t} from './strings.ts';
 import {defineFacet,until,invalid,type Context} from '@earendil-works/pi-roam/v1';
 import {conversationId,conversationKey,type ConversationKey,type InputAuthor} from '@earendil-works/pi-roam/v1/harness';
 import {admitBySessionAccess} from '@earendil-works/pi-roam/v1/worker';
 import {HarnessPlugins,SessionHarness,SessionSettings,type OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
 import {Threads} from './contract.ts';
-import {syncIdle} from './sync.ts';
 import {contextExtension,focus} from './context.ts';
 import {independentThread,threadFor} from './fork.ts';
-import {excerpt,listThreads,renameThread,sources,ThreadOrigin,requireThread} from './index-worker.ts';
-import {titleExtension,suggest} from './titles.ts';
+import {listThreads,renameThread,sources,requireThread} from './index-worker.ts';
 
 export type Resolve=(ctx:Context)=>Promise<{open:OpenHarness;main:ConversationKey}>;
 export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
@@ -17,7 +15,7 @@ export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
 }>;
 
 export default defineFacet((host,facet)=>{
-  facet.contribute(HarnessPlugins,[titleExtension,contextExtension]);
+  facet.contribute(HarnessPlugins,[...featureExtensions,contextExtension]);
   host.serve(Threads,(_params,principal,_admitted,self)=>{
     const harness=self.registry(SessionHarness), settings=self.registry(SessionSettings);
     async function resolve(ctx:Context){
@@ -56,31 +54,6 @@ export default defineFacet((host,facet)=>{
           await focus(tx,id,at);
         },ctx);
         return null;
-      },
-      async sync({parent,conversation},ctx){
-        const {open}=await resolve(ctx);
-        await open.ready(ctx);
-        const {open:active,main}=await resolve(ctx);
-        if(open!==active||parent!==main||open.closing)throw invalid('args',t.main);
-        const {result,first}=await open.durable.commit(async tx=>{
-          const id=conversationId(conversation);
-          if(!Number.isSafeInteger(id)||!await tx.conversation(id))throw invalid('args',t.missing);
-          const marker=await tx.doc(ThreadOrigin,id);
-          const first=(await tx.latestEntryId(id)??0)<=(marker.initial??marker.at);
-          return {first,result:await syncIdle(tx,conversationId(main),id)};
-        },ctx);
-        if(result==='unrelated')throw invalid('args',t.missing);
-        if(result==='unavailable')throw invalid('args',t.noModel);
-        return first&&result!=='busy';
-      },
-      async suggest({conversation,automatic},ctx){
-        const {open,main}=await resolve(ctx);
-        await open.ready(ctx);
-        return suggest(open,main,conversation,automatic,ctx);
-      },
-      async excerpt({conversation},ctx){
-        const {open,main}=await resolve(ctx);
-        return excerpt(open,main,conversation,ctx);
       },
       async list(_,ctx){
         const {open,main}=await resolve(ctx);

@@ -1,21 +1,19 @@
-import {useEffect,useState,type RefObject} from 'react';
+import {useEffect,useState} from 'react';
 import {createPortal,useHeld,useAction} from '@earendil-works/pi-roam/v1/web';
-import type {SessionId} from '@earendil-works/pi-roam/v1';
-import {Threads,type ThreadInfo} from './contract.ts';
-import {observe,type Slot,type Anchor} from './anchors.ts';
-import type {en} from './strings.ts';
+import type {TranscriptProps} from '../../features-web.tsx';
+import {Threads} from '../../contract.ts';
+import {observe,type Slot,type Anchor} from '../../anchors.ts';
+import {en,ptBR} from './strings.ts';
 import {Button} from '@earendil-works/elanor-react';
-import {originText} from './origin-text.ts';
+import {originText} from '../../origin-text.ts';
 import styles from './origin.module.css';
 
 const none=[] as const;
-type Props=Pick<ThreadInfo,'conversation'|'at'> & {
-  pane:RefObject<HTMLDivElement|null>;session:SessionId;t:typeof en;
-};
 
 // The native row stays mounted. If the host recycles it, the CSS no longer
 // applies once its portal is removed. Never target the main transcript.
-export function Origin({pane,session,conversation,at,t}:Props){
+export function SourcePreview({pane,session,conversation,at,locale}:TranscriptProps){
+  const t=locale==='pt-BR'?ptBR:en;
   const held=useHeld(Threads,{session},none);
   const read=held.kind==='ready'?held.held.can.read:undefined;
   const {overlap}=useAction(read);
@@ -26,7 +24,7 @@ export function Origin({pane,session,conversation,at,t}:Props){
     if(!read)return;
     let active=true;
     void overlap(ctx=>read.excerpt({conversation},ctx)).then(result=>{
-      if(active&&result.kind==='done')setText(originText(result.value));
+      if(active&&result.kind==='done')setText(originText(result.value,600));
     });
     return ()=>{active=false};
   },[read,conversation,overlap]);
