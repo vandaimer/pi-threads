@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.12.1]
+
+- Fix Stop in the thread composer so you can interrupt a running turn and send a correction without stopping the main chat.
+
 ## [0.12.0]
 
 - Send plain text straight from the main composer to a background thread without starting a main turn.

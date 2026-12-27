@@ -1,5 +1,5 @@
 {
-  "version": "0.12.0",
+  "version": "0.12.1",
   "name": "pithreads.core",
   "title": "Pi Threads",
   "description": "Start a side conversation in Pi Roam or reply in a thread from a specific message.",

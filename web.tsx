@@ -290,7 +290,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
     {writes&&<TranscriptDock><Composer
       draft={session+'/'+conversation} where={{workspace:session,session,conversation}} ref={composer}
       check={check?((asked,ctx)=>check({mentions:[...asked]},ctx)):undefined}
-      stop={stop?(ctx=>stop({},ctx)):undefined}
+      stop={stop}
       send={async(parts,{whenBusy},ctx)=>{
         const requestId=uuidv7();
         await sending.prepare({conversation},ctx);

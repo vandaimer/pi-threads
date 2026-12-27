@@ -42,6 +42,11 @@ const provider=http.createServer(async(req,res)=>{
     id:'test'+calls.length,object:'chat.completion.chunk',created:Math.floor(Date.now()/1000),model,
     choices:[{index:0,delta,finish_reason}]
   })+'\n\n');
+  // Hold a real streamed turn open until Stop cancels it.
+  if(!title&&JSON.stringify(requests.at(-1).messages.at(-1)).includes('Stop fixture')){
+    write({role:'assistant',content:'Waiting for interruption'});
+    return;
+  }
   if(!title&&body.includes('Check earlier context')&&requests.at(-1).messages.at(-1).role==='user'){
     const code='return await tools.pi__context__tools__read({mode:"tail",count:6})';
     write({role:'assistant',tool_calls:[{index:0,id:'call_history',type:'function',
@@ -372,6 +377,27 @@ try{
   await taskLinks.nth(1).click();
   await waitText(page.locator('[data-pi-threads-conversation]'),'Task A2');
   assert.doesNotMatch(await page.locator('[data-pi-threads-conversation]').innerText(),/Task A[13]/);
+  phase='concurrent main and thread runs';
+  const mainStop=page.locator('[data-composer-stop]').first();
+  const threadStop=side.locator('[data-composer-stop]');
+  await send(editors.first(),'Stop fixture main');
+  await mainStop.waitFor();
+  await send(editors.nth(1),'Stop fixture thread');
+  await threadStop.waitFor();
+  await page.getByText('Waiting for interruption',{exact:false}).nth(1).waitFor();
+  phase='stop thread';
+  await threadStop.click();
+  await threadStop.waitFor({state:'hidden'});
+  await side.getByText('Stopped',{exact:true}).last().waitFor();
+  assert.doesNotMatch(await side.innerText(),/is not a function/);
+  assert.equal(await mainStop.isVisible(),true);
+  console.log('OK: thread Stop leaves the main run active');
+  await mainStop.click();
+  await mainStop.waitFor({state:'hidden'});
+  const nextReply=calls.length+1;
+  await send(editors.nth(1),'Corrected instruction');
+  await waitText(side,'Synthetic reply '+nextReply);
+  console.log('OK: thread Stop and corrected follow-up');
   phase='settings after reinstall';
   await page.locator('[data-coding-pi-settings]').click();
   await ownerRow.click();
