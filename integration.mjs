@@ -36,13 +36,6 @@ try {
   const {listThreads,renameThread,sources,excerpt,ThreadOrigin}=await import(plugin+'/index-worker.ts');
   const {syncIdle}=await import(plugin+'/sync.ts');
   const {titleExtension,suggest}=await import(plugin+'/titles.ts');
-  const {measure}=await import(plugin+'/meter.ts');
-  const {estimateContext}=await import(base+'/packages/durable/dist/harness/compaction.js');
-  function checkMeter(view,at){
-    const result=measure(view,at);
-    assert.equal(result.used,estimateContext(view,[]));
-    return result;
-  }
   const registry=createRegistry();
   registry.install(titleExtension);
   const {contextExtension,focus}=await import(plugin+'/context.ts');
@@ -77,7 +70,6 @@ try {
     assert.equal(await excerpt(open,parent,key,ctx),'');
     await assert.rejects(excerpt(open,parent,String(generic.id),ctx));
     const seed=await thread.context(ctx);
-    assert.equal(checkMeter(seed,at).source,estimateContext(seed,[]));
     assert.equal(seed.head.head,at);
     assert.equal(seed.messages.length,1);
     assert.ok(JSON.stringify(seed.messages).includes('Root'));
@@ -242,20 +234,17 @@ try {
     assert.equal(row.count,2);
     assert.equal(row.title,'Separate topic');
     assert.ok(!(await list()).some(r=>r.conversation===String(two)));
-    const stats=checkMeter(await independent.context(ctx),0);
-    assert.equal(stats.source,0);assert.ok(stats.chat>0);
     console.log('OK: independent threads, distinct siblings, no main writes or inherited model messages');
-    for await(const {module} of featureModules('tests/*.integration.mjs'))
-      await module.default({plugin,open,main,original,ctx,db});
     const reset=await original.fork(chosen.id,{ownership:{kind:'ownerless'}},ctx);
     await db.commit(async tx=>{
       Object.assign(await tx.doc(ThreadOrigin,reset.id),{thread:reset.id,parent:main.id,at:chosen.id});
     },ctx);
     await reset.reset('Keep this handoff',ctx);
     const saved=await reset.context(ctx);
-    checkMeter(saved,0);
     await db.commit(tx=>focus(tx,reset.id,chosen.id),ctx);
     assert.deepEqual(await reset.context(ctx),saved);
+    for await(const {module} of featureModules('tests/*.integration.mjs'))
+      await module.default({plugin,open,main,original,ctx,db,base,seed,at,independent,saved});
     console.log('OK: both source roles, no earlier history, one-time upgrade preserving thread replies and main context');
     console.log('OK: queued work retained old model; idle sync returned to A and cleared thinking');
     console.log('OK: index, pagination, busy status, ordering, fork and inheritance exclusions, clean excerpts, titles and SQLite reopen.');

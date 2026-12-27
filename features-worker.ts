@@ -1,8 +1,11 @@
-import type {RequireActiveMain} from './worker.ts';
+import type {RequireActiveMain,Resolve} from './worker.ts';
 import {sendToThread} from './features/send-to-thread/worker.ts';
 
-export function featureHandlers(requireActiveMain:RequireActiveMain){
+import {contextMeter} from './features/context-meter/worker.ts';
+
+export function featureHandlers(requireActiveMain:RequireActiveMain,resolve:Resolve){
   return {
+    ...contextMeter(resolve),
     ...sendToThread(requireActiveMain),
   };
 }

@@ -27,9 +27,9 @@ Installation through Pi Roam must be sufficient to enable every feature. Removin
 
 ## Optional features
 
-Keep feature-specific code, translations (`strings.ts` exporting `en` and `ptBR`) and tests in `features/<name>/`. Do not import a feature from core or from another feature. Compose only the relevant exports in `features-contract.ts` (wire schema and permissions), `features-worker.ts` (handlers) and `features-web.tsx` (the single optional contextual action). Keep web and worker dependencies separate. Core owns the default control and readers for persisted history.
+Keep feature-specific code, translations (`strings.ts` exporting `en` and `ptBR`) and tests in `features/<name>/`. Do not import a feature from core or from another feature. Compose only the relevant exports in `features-contract.ts` (wire schema and permissions), `features-worker.ts` (handlers) and `features-web.tsx` (optional UI slots and hooks). Keep web and worker dependencies separate. Core owns the default control and readers for persisted history.
 
-The existing commands discover `tests/*.test.mjs` (portable node:test), `tests/*.integration.mjs` and `tests/*.e2e.mjs` inside each feature. Integration and E2E modules default-export an async scenario receiving the shared fixture; an E2E scenario can return a post-reinstall check. Run one unit file with `node --test features/send-to-thread/tests/receipt.test.mjs`.
+The existing commands discover `tests/*.test.mjs` (portable node:test), `tests/*.integration.mjs` and `tests/*.e2e.mjs` inside each feature. Integration and standalone E2E modules default-export an async scenario receiving the shared fixture; an E2E scenario can return a post-reinstall check. Run one unit file with `node --test features/send-to-thread/tests/receipt.test.mjs`.
 
 To verify removal, make a disposable source copy, delete `features/send-to-thread/`, remove its imports and contributions in the three composition files and restore the core-only contract version (v8 for the current schema). Run all four commands in that copy. To exercise historical data, run this from the full checkout with trusted local source directories:
 
@@ -46,3 +46,7 @@ This creates tasks with the original plugin, then installs the reduced plugin ov
 Install the Git source on a disposable Pi using the Plugins page. Check the main composer and side menu, both languages, branching from human and agent messages, rename, read state, permissions, concurrent replies, source navigation and reopening after restart.
 
 Verify install → use → disable → enable → remove → reinstall on an unmodified host. Check that the original UI and behavior return without manual cleanup, no plugin work continues after teardown, and controls appear only once after reinstall.
+
+### Context Meter
+
+Remove `features/context-meter/` and its import and contribution lines (`contextMeter.*`, `contextMeter(resolve)` and `component:ThreadMeter`) in the three composition files. Leave the empty registries in place. A build without `meter` needs a distinct wire version (not v8 or v9). The footer defaults to rendering nothing. E2E modules may export `beforeIndependent` and `afterIndependent` to check the same thread before and after its first message.

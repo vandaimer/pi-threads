@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Isolate Context Meter behind optional read, worker and thread footer registrations.
+
 - Isolate Send to Thread registration and discover its tests locally. Keep existing task cards readable without the send action.
 
 ## [0.12.1]

@@ -110,40 +110,6 @@
   display:none;
 }
 
-.meter {
-  flex:none;
-  font:var(--semantic-typography-ui-secondary);
-  color:var(--semantic-color-text-secondary);
-  padding-inline:8px;
-  font-variant-numeric:tabular-nums;
-}
-.meter button,.metric {
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:space-between;
-  align-items:center;
-  gap:4px 10px;
-}
-.meter button {
-  background:none;
-  border:0;
-  color:inherit;
-  font:inherit;
-  padding:4px;
-  width:100%;
-  cursor:pointer;
-}
-.meter strong,.meter button:hover { color:var(--semantic-color-text-primary); }
-.breakdown {
-  padding:10px;
-  border:1px solid var(--semantic-color-border-secondary);
-  border-radius:10px;
-  max-block-size:min(32vh,260px);
-  overflow:auto;
-}
-.breakdown hr { border:0; border-top:1px solid var(--semantic-color-border-secondary); }
-.breakdown p { margin:6px 0; }
-
 .task {
   white-space:pre-wrap;
   overflow-wrap:anywhere;
