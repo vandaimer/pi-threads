@@ -26,7 +26,7 @@ try {
   await builtFacet('.','web',WEB_MODULES,ctx);
   console.log('OK: source preview, worker and web facets');
   const plugin=join(tmp,'source');
-  for(const name of ['context.ts','titles.ts','sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
+  for(const name of ['meter.ts','context.ts','titles.ts','sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
     cpSync(name,join(plugin,name));
   }
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
@@ -37,6 +37,13 @@ try {
   const {listThreads,renameThread,sources,excerpt,ThreadOrigin}=await import(plugin+'/index-worker.ts');
   const {syncIdle}=await import(plugin+'/sync.ts');
   const {titleExtension,suggest}=await import(plugin+'/titles.ts');
+  const {measure}=await import(plugin+'/meter.ts');
+  const {estimateContext}=await import(base+'/packages/durable/dist/harness/compaction.js');
+  function checkMeter(view,at){
+    const result=measure(view,at);
+    assert.equal(result.used,estimateContext(view,[]));
+    return result;
+  }
   const registry=createRegistry();
   registry.install(titleExtension);
   const {contextExtension,focus}=await import(plugin+'/context.ts');
@@ -71,6 +78,7 @@ try {
     assert.equal(await excerpt(open,parent,key,ctx),'');
     await assert.rejects(excerpt(open,parent,String(generic.id),ctx));
     const seed=await thread.context(ctx);
+    assert.equal(checkMeter(seed,at).source,estimateContext(seed,[]));
     assert.equal(seed.head.head,at);
     assert.equal(seed.messages.length,1);
     assert.ok(JSON.stringify(seed.messages).includes('Root'));
@@ -235,6 +243,8 @@ try {
     assert.equal(row.count,2);
     assert.equal(row.title,'Separate topic');
     assert.ok(!(await list()).some(r=>r.conversation===String(two)));
+    const stats=checkMeter(await independent.context(ctx),0);
+    assert.equal(stats.source,0);assert.ok(stats.chat>0);
     console.log('OK: independent threads, distinct siblings, no main writes or inherited model messages');
     const reset=await original.fork(chosen.id,{ownership:{kind:'ownerless'}},ctx);
     await db.commit(async tx=>{
@@ -242,6 +252,7 @@ try {
     },ctx);
     await reset.reset('Keep this handoff',ctx);
     const saved=await reset.context(ctx);
+    checkMeter(saved,0);
     await db.commit(tx=>focus(tx,reset.id,chosen.id),ctx);
     assert.deepEqual(await reset.context(ctx),saved);
     console.log('OK: both source roles, no earlier history, one-time upgrade preserving thread replies and main context');

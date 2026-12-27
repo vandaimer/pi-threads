@@ -1,3 +1,4 @@
+import {measure} from './meter.ts';
 import {t} from './strings.ts';
 import {defineFacet,until,invalid,type Context} from '@earendil-works/pi-roam/v1';
 import {conversationId,conversationKey} from '@earendil-works/pi-roam/v1/harness';
@@ -61,6 +62,15 @@ export default defineFacet((host,facet)=>{
         const {open,main}=await resolve(ctx);
         await open.ready(ctx);
         return suggest(open,main,conversation,automatic,ctx);
+      },
+      async meter({conversation},ctx){
+        const {open,main}=await resolve(ctx);
+        const {id,at}=await open.durable.commit(tx=>requireThread(tx,main,conversation),ctx);
+        const thread=await open.durable.conversation(id,ctx);
+        if(!thread)throw invalid('args',t.missing);
+        const view=await thread.context(ctx);
+        const {model}=await thread.agent(ctx);
+        return {...measure(view,at),provider:model?.provider??'',model:model?.modelId??''};
       },
       async excerpt({conversation},ctx){
         const {open,main}=await resolve(ctx);

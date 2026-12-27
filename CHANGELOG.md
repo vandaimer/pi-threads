@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.11.0]
+
+- Show a read-only thread context meter with initial origin, active estimates and model window. Compaction stays native.
+
 ## [0.10.0]
 
 - Start independent threads from the main composer or the thread list without posting in the main chat.
