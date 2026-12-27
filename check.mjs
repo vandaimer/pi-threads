@@ -1,3 +1,4 @@
+import {checkArchitecture} from './tests/architecture.mjs';
 import {featureModules} from './tests/fixtures.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -17,4 +18,7 @@ for await(const {module} of featureModules('strings.ts'))checkTranslations(modul
 assert.ok(readFileSync('plugin.ts','utf8').includes(JSON.stringify(manifest.name)));
 console.log('OK: metadata and translations');
 
+checkArchitecture();
+console.log('OK: feature boundaries');
+await import('./tests/architecture.test.mjs');
 for await(const {path} of featureModules('tests/*.test.mjs'))console.log('Loaded:',path);

@@ -13,6 +13,7 @@
     "check": "node check.mjs",
     "test": "node check.mjs && node integration.mjs",
     "test:browser": "node browser-probe.mjs",
+    "test:reversibility": "node tests/reversibility.mjs",
     "test:e2e": "node e2e.mjs"
   },
   "description": "Start a side conversation in Pi Roam or reply in a thread from a specific message.",

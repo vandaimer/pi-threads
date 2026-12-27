@@ -31,7 +31,32 @@ Keep feature-specific code, translations (`strings.ts` exporting `en` and `ptBR`
 
 The existing commands discover `tests/*.test.mjs` (portable node:test), `tests/*.integration.mjs` and `tests/*.e2e.mjs` inside each feature. Integration and standalone E2E modules default-export an async scenario receiving the shared fixture; an E2E scenario can return a post-reinstall check. Run one unit file with `node --test features/send-to-thread/tests/receipt.test.mjs`.
 
-To verify removal, make a disposable source copy, delete `features/send-to-thread/`, remove its imports and contributions in the three composition files and choose a fresh contract version for each different wire schema (v10 includes the last answer ID; v8 and v9 predate it). Run all four commands in that copy. To exercise historical data, run this from the full checkout with trusted local source directories:
+### Reversibility matrix
+
+Run from the root of a full checkout. The commands never edit the checkout or the installed plugin.
+
+```sh
+npm run check                           # current tree, including dependency boundaries
+npm run test:reversibility -- --portable # all configurations, portable checks only
+npm run test:reversibility              # complete matrix plus history migration
+```
+
+The full command needs the same Pi Roam distribution, Playwright and Chromium as the integration and browser tests above. Use absolute paths for environment overrides. It runs the underlying test scripts serially, stops on the first failure and removes its temporary copies on exit. The section heading names the failing configuration. Do not treat a portable run as a full removal test.
+
+| Configuration | Checks in the full run |
+| --- | --- |
+| All features | Metadata, translations, architecture, unit, SQLite integration, browser, E2E |
+| Each feature removed in turn (six copies today) | Same suites, with scenarios from the remaining features |
+| Core only | Same suites, without optional feature scenarios |
+| Full → core-only reinstall | E2E with shared temporary history: existing title, normal composer, task links and isolated replies |
+
+Each feature directory generates one omission case. The runner physically deletes the omitted folders in a temporary copy, strips their bindings from the three registries and assigns test-only versions when the wire schema changes. Keep each feature import on one line (namespace or unaliased named bindings) and each contribution on its own line. If you change the registry syntax, update the runner too. A missing registration or unrecognized contribution should fail, not silently test the original plugin.
+
+The portable boundary check scans literal relative ESM imports, including type imports, re-exports and literal dynamic imports in production TS/TSX. Only the three root composition files may directly import optional modules from outside their own feature. This is a dependency convention check, not a TypeScript compiler or a runtime loader: computed paths, aliases and indirect cycles are outside its scope.
+
+### Manual investigation
+
+To reproduce a reduced build by hand, make a disposable source copy, delete the feature directory, remove its imports and contributions in the composition files and choose a fresh contract version for each different wire schema. To exercise historical data, run this from the full checkout with trusted local source directories:
 
 ```sh
 THREADS_INITIAL_SOURCE=/path/to/original-main \
