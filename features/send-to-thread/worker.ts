@@ -1,5 +1,7 @@
+import type {RequireActiveMain} from '../../worker.ts';
+import type {DispatchRequest} from './contract.ts';
 import {invalid,type Context} from '@earendil-works/pi-roam/v1';
-import {conversationKey,type InputAuthor} from '@earendil-works/pi-roam/v1/harness';
+import {conversationId,conversationKey,type InputAuthor} from '@earendil-works/pi-roam/v1/harness';
 import type {OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
 import type {ConversationId,EntryId} from '@earendil-works/pi-durable';
 import {defineDoc} from '@earendil-works/pi-roam/v1/worker';
@@ -39,11 +41,20 @@ export async function publish(open:OpenHarness,main:ConversationId,author:Author
   },ctx);
 }
 
-export async function dispatch(open:OpenHarness,main:ConversationId,author:Author,text:string,id:string,ctx:Context){
+async function dispatch(open:OpenHarness,main:ConversationId,author:Author,text:string,id:string,ctx:Context){
   if(!text.trim())throw invalid('args','Empty thread request');
   const requestId=`pithreads:${author.person}:${id}`;
   const child=await publish(open,main,author,text,requestId,ctx);
   const conversation=conversationKey(child);
   await open.submit(conversation,{author,text,requestId},ctx);
   return conversation;
+}
+
+export function sendToThread(requireActiveMain:RequireActiveMain){
+  return {
+    async dispatch({parent,text,id}:DispatchRequest,ctx:Context){
+      const {open,main,author}=await requireActiveMain(parent,ctx);
+      return dispatch(open,conversationId(main),author,text,id,ctx);
+    },
+  };
 }

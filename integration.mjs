@@ -1,8 +1,9 @@
+import {copyPlugin,featureModules} from './tests/fixtures.mjs';
 // Contributor-only tests against an unmodified Pi Roam distribution.
 import assert from 'node:assert/strict';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {mkdtempSync,rmSync,cpSync,symlinkSync,realpathSync,readFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,symlinkSync,realpathSync,readFileSync} from 'node:fs';
 
 if(!process.env.PI_ROAM_ROOT)throw Error('Set PI_ROAM_ROOT to the distribution containing apps/roam and packages.');
 const base=realpathSync(process.env.PI_ROAM_ROOT),root=join(base,'apps/roam');
@@ -26,10 +27,7 @@ try {
   await builtFacet('.','web',WEB_MODULES,ctx);
   console.log('OK: source preview, worker and web facets');
   const plugin=join(tmp,'source');
-  for(const name of ['meter.ts','context.ts','titles.ts','sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
-    cpSync(name,join(plugin,name));
-  }
-  cpSync('features',join(plugin,'features'),{recursive:true});
+  copyPlugin(plugin);
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
   const {Harness,createRegistry}=await import(base+'/packages/durable/dist/index.js');
   const {openNodeSqliteStorage}=await import(base+'/packages/durable/dist/storage/sqlite/node.js');
@@ -247,17 +245,8 @@ try {
     const stats=checkMeter(await independent.context(ctx),0);
     assert.equal(stats.source,0);assert.ok(stats.chat>0);
     console.log('OK: independent threads, distinct siblings, no main writes or inherited model messages');
-    const {publish}=await import(plugin+'/features/send-to-thread/worker.ts');
-    const author={kind:'person',name:'Fixture',person:'00000000-0000-7000-8000-000000000001'};
-    const post=(id,text)=>publish(open,main.id,author,text,id,ctx);
-    const beforeTask=(await original.context(ctx)).messages;
-    const [a,b,c,retry]=await Promise.all([post('a','A1'),post('b','A2'),post('c','A3'),post('b','A2')]);
-    assert.equal(b,retry);
-    assert.equal(new Set([a,b,c]).size,3);
-    await assert.rejects(post('a','changed'),/Conflicting/);
-    assert.deepEqual((await original.context(ctx)).messages,beforeTask);
-    for(const id of [a,b,c])assert.deepEqual((await (await db.conversation(id,ctx)).context(ctx)).messages,[]);
-    console.log('OK: direct thread receipts, concurrent retry, empty child contexts and unchanged main prompt');
+    for await(const {module} of featureModules('tests/*.integration.mjs'))
+      await module.default({plugin,open,main,original,ctx,db});
     const reset=await original.fork(chosen.id,{ownership:{kind:'ownerless'}},ctx);
     await db.commit(async tx=>{
       Object.assign(await tx.doc(ThreadOrigin,reset.id),{thread:reset.id,parent:main.id,at:chosen.id});

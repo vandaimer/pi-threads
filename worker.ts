@@ -1,16 +1,20 @@
-import {dispatch} from './features/send-to-thread/worker.ts';
+import {featureHandlers} from './features-worker.ts';
 import {measure} from './meter.ts';
 import {t} from './strings.ts';
 import {defineFacet,until,invalid,type Context} from '@earendil-works/pi-roam/v1';
-import {conversationId,conversationKey} from '@earendil-works/pi-roam/v1/harness';
+import {conversationId,conversationKey,type ConversationKey,type InputAuthor} from '@earendil-works/pi-roam/v1/harness';
 import {admitBySessionAccess} from '@earendil-works/pi-roam/v1/worker';
-import {HarnessPlugins,SessionHarness,SessionSettings} from '@earendil-works/pi-roam/v1/worker/harness';
+import {HarnessPlugins,SessionHarness,SessionSettings,type OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
 import {Threads} from './contract.ts';
 import {syncIdle} from './sync.ts';
 import {contextExtension,focus} from './context.ts';
 import {independentThread,threadFor} from './fork.ts';
 import {excerpt,listThreads,renameThread,sources,ThreadOrigin,requireThread} from './index-worker.ts';
 import {titleExtension,suggest} from './titles.ts';
+
+export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
+  open:OpenHarness;main:ConversationKey;author:Extract<InputAuthor,{kind:'person'}>;
+}>;
 
 export default defineFacet((host,facet)=>{
   facet.contribute(HarnessPlugins,[titleExtension,contextExtension]);
@@ -23,15 +27,16 @@ export default defineFacet((host,facet)=>{
       if(!open || !current?.known || current.ended) throw invalid('args',t.session);
       return {open,main:current.main};
     }
+    const requireActiveMain:RequireActiveMain=async(parent,ctx)=>{
+      const {open,main}=await resolve(ctx);
+      if(main!==parent||principal?.kind!=='person')throw invalid('args',t.main);
+      await open.ready(ctx);
+      const active=await resolve(ctx);
+      if(active.open!==open||active.main!==main||open.closing)throw invalid('args',t.main);
+      return {open,main,author:{kind:'person',person:principal.person,name:principal.name}};
+    };
     return {
-      async dispatch({parent,text,id},ctx){
-        const {open,main}=await resolve(ctx);
-        if(main!==parent||principal?.kind!=='person')throw invalid('args',t.main);
-        await open.ready(ctx);
-        const active=await resolve(ctx);
-        if(active.open!==open||active.main!==main||open.closing)throw invalid('args',t.main);
-        return dispatch(open,conversationId(main),{kind:'person',person:principal.person,name:principal.name},text,id,ctx);
-      },
+      ...featureHandlers(requireActiveMain),
       async independent({parent},ctx){
         const {open,main}=await resolve(ctx);
         if(main!==parent)throw invalid('args',t.main);
@@ -50,6 +55,7 @@ export default defineFacet((host,facet)=>{
           const {id,at}=await requireThread(tx,main,conversation);
           await focus(tx,id,at);
         },ctx);
+        return null;
       },
       async sync({parent,conversation},ctx){
         const {open}=await resolve(ctx);
@@ -92,6 +98,7 @@ export default defineFacet((host,facet)=>{
       async rename({conversation,title},ctx){
         const {open,main}=await resolve(ctx);
         await renameThread(open,main,conversation,title,ctx);
+        return null;
       },
       async sources({before},ctx){
         const {open,main}=await resolve(ctx);

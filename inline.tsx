@@ -69,15 +69,15 @@ export function Inline({session,conversation,show}:{show:()=>void}&SessionPartPr
   const [t]=useLanguage(person??'');
   const byEntry=new Map(catalog.items.filter(row=>row.parent===conversation).map(row=>[row.at,row] as const));
   return <><span hidden ref={host}/>
-    {slots.map(({node,parent,key,kind},i)=>{
+    {slots.map(({node,parent,key,kind,existingOnly},i)=>{
     const at=Number(key) as Exclude<Address['at'],0>;
     const row=byEntry.get(at);
-    if(!row&&(!send||parent.querySelector('[data-thread-task]')))return null;
+    if(!row&&(!send||existingOnly))return null;
     return createPortal(<button type="button" className={styles.inline} data-origin={kind} data-populated={!!row}
       disabled={action.pending} title={row?.title??action.error} onClick={async ()=>{
         const frame=host.current?.closest<HTMLElement>('[data-coding-session]');
         const target=frame&&mounted.get(frame);
-        if(!frame||!target||!messages(frame,session,conversation).some(a=>a.parent===parent&&a.key===key&&a.kind===kind))return;
+        if(!frame||!target||!messages(frame,session,conversation).some(a=>a.parent===parent&&a.key===key&&a.kind===kind&&a.existingOnly===existingOnly))return;
         if(row)return target.open(row);
         if(!send)return;
         const result=await action.run(ctx=>send.branch({parent:conversation,at},ctx));
