@@ -1,6 +1,7 @@
 import {useState} from 'react';
-import {ChatBubbleIcon,PickRow,RowList,RowNote,RowSheet,SwitchRow,ValueRow,useMe} from '@earendil-works/pi-roam/v1/web';
-import {useLanguage,useAutoTitles,setAutoTitles} from './preferences.ts';
+import {ChatBubbleIcon,PickRow,RowList,RowNote,RowSheet,ValueRow,useMe} from '@earendil-works/pi-roam/v1/web';
+import {useLanguage} from './preferences.ts';
+import {ThreadSettings} from './features-web.tsx';
 import {ptBR} from './strings.ts';
 
 const languages=[
@@ -11,12 +12,10 @@ const languages=[
 // Both routes edit the current person's browser preferences, never Pi-wide policy.
 function Fields({person}:{person:string}){
   const [t,setLanguage]=useLanguage(person);
-  const automatic=useAutoTitles(person);
   return <RowList>
     <PickRow data={{'data-pithreads-language':''}} label={t.language}
       options={languages} value={t===ptBR?'pt-BR':'en'} onPick={setLanguage}/>
-    <SwitchRow data={{'data-pithreads-auto':''}} label={t.autoTitles}
-      description={t.titleCost} checked={automatic} onChange={on=>setAutoTitles(person,on)}/>
+    {ThreadSettings&&<ThreadSettings person={person}/>}
   </RowList>;
 }
 

@@ -32,13 +32,6 @@
 .tree { display:grid; grid-template-columns:minmax(0,1fr); padding-inline-start:18px; }
 .tree button + button { margin-inline-start:12px; padding-inline-start:16px; color:inherit; }
 .name { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.dot {
-  flex:none;
-  inline-size:7px;
-  block-size:7px;
-  border-radius:50%;
-  background:var(--semantic-color-icon-information);
-}
 .tree button:hover { background:var(--semantic-color-background-fill-ghost-neutral-hover); }
 .tree button[aria-current] {
   background:var(--semantic-color-background-fill-ghost-neutral-active);

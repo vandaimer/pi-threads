@@ -1,5 +1,6 @@
 import {t} from './strings.ts';
 import {type SessionId, withAbortSignal} from '@earendil-works/pi-roam/v1';
+import {createThreadStatus,type ThreadStatus,type ThreadStatusStore} from './features-web.tsx';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import {useAction, useHeld, useMe} from '@earendil-works/pi-roam/v1/web';
 import {useCallback, useEffect, useMemo, useState, useSyncExternalStore} from 'react';
@@ -9,8 +10,8 @@ type Items = readonly ThreadInfo[];
 type Reader = (signal:AbortSignal) => Promise<
   {kind:'done'; value:Items} | {kind:'failed'; error:string}
 >;
-type Snapshot = {items:Items; loaded:boolean; error?:string; marks:ReadonlyMap<ConversationKey,number>};
-const empty:Snapshot = {items:[], loaded:false, marks:new Map()};
+type Snapshot = {items:Items; loaded:boolean; error?:string; status?:ThreadStatus};
+const empty:Snapshot = {items:[], loaded:false};
 const none = [] as const;
 const catalogs = new Map<string,Catalog>();
 
@@ -21,9 +22,17 @@ class Catalog {
   private timer?: ReturnType<typeof setTimeout>;
   private request?: AbortController;
   private again = false;
-  private prefix:string;
+  private status:ThreadStatusStore|undefined;
+  private readonly key:string;
 
-  constructor(key:string){ this.prefix = `pithreads.core.read:${key}:`; }
+  constructor(key:string){
+    this.key=key;
+    this.status=this.createStatus();
+  }
+
+  private createStatus(){
+    return createThreadStatus?.(this.key,()=>this.publish({...this.snapshot,status:this.status?.snapshot()}));
+  }
 
   private publish(snapshot:Snapshot){
     this.snapshot = snapshot;
@@ -31,32 +40,10 @@ class Catalog {
   }
 
   revoke(){
-    if(this.snapshot!==empty) this.publish(empty);
-  }
-
-  private marks(items:Items){
-    const marks = new Map<ConversationKey,number>();
-    for(const {conversation} of items){
-      let last = this.snapshot.marks.get(conversation) ?? 0;
-      try {
-        const stored = Number(localStorage.getItem(this.prefix + conversation));
-        if(Number.isSafeInteger(stored)) last = Math.max(last, stored);
-      } catch { /* Storage blocked: keep the mark in memory. */ }
-      marks.set(conversation,last);
+    if(this.snapshot!==empty){
+      this.status=this.createStatus();
+      this.publish(empty);
     }
-    return marks;
-  }
-
-  markRead({conversation,last}:ThreadInfo){
-    if((this.snapshot.marks.get(conversation) ?? 0) >= last) return;
-    const marks = new Map(this.snapshot.marks);
-    try {
-      const stored = Number(localStorage.getItem(this.prefix + conversation));
-      if(!Number.isSafeInteger(stored) || stored < last) localStorage.setItem(this.prefix + conversation,String(last));
-      else marks.set(conversation,stored);
-    } catch { /* Private browsing or quota. */ }
-    if((marks.get(conversation) ?? 0) < last) marks.set(conversation,last);
-    this.publish({...this.snapshot,marks});
   }
 
   private reader(){
@@ -83,12 +70,12 @@ class Catalog {
     this.request = undefined;
     if(result.kind === 'done'){
       const items = result.value;
-      const marks = this.marks(items);
+      const changed = this.status?.poll(items);
       const prev = this.snapshot;
       // Do not rerender the thread list on an unchanged poll.
       if(!prev.loaded || prev.error !== undefined || JSON.stringify(prev.items) !== JSON.stringify(items)
-        || items.some(t=>marks.get(t.conversation)!==prev.marks.get(t.conversation)))
-        this.publish({items,marks,loaded:true});
+        || changed)
+        this.publish({items,status:this.status?.snapshot(),loaded:true});
     } else if(this.snapshot.error !== result.error){
       this.publish({...this.snapshot,error:result.error});
     }
@@ -159,8 +146,6 @@ export function useThreads(session:SessionId, enabled=true){
     if(retryHold) setRetake(true);
     else if(key!==undefined) catalogs.get(key)?.refresh();
   },[key,retryHold]);
-  const markRead = useCallback((item:ThreadInfo)=>{ if(key!==undefined) catalogs.get(key)?.markRead(item); },[key]);
-  const unread = useCallback((item:ThreadInfo)=>(snapshot.marks.get(item.conversation) ?? 0)<item.last,[snapshot.marks]);
   const rename = useMemo(()=>send && (async (conversation:ConversationKey,title:string)=>{
     const reply = await run(ctx=>send.rename({conversation,title},ctx));
     if(reply.kind!=='done') throw new Error(reply.kind==='failed' ? reply.error : t.pending);
@@ -169,5 +154,5 @@ export function useThreads(session:SessionId, enabled=true){
   const error = !active ? undefined : hold.kind==='failed' ? hold.error : hold.kind==='unavailable' ?
     hold.why ?? t.unavailable : denied ? t.denied : snapshot.error;
   const loading = active && !snapshot.loaded && error===undefined;
-  return {items:denied ? empty.items : snapshot.items, refresh, loading, error, rename, unread, markRead};
+  return {items:denied ? empty.items : snapshot.items, refresh, loading, error, rename, status:denied ? undefined : snapshot.status};
 }

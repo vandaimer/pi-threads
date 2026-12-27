@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Move read marks, badges, labels and the mark-read menu into an optional browser feature.
+
+- Isolate compact source previews and the permission to read excerpts.
+
+- Isolate idle model synchronization and its pre-submit hook.
+
+- Move title generation, notice, preferences and confirmation UI into an optional feature.
+
 - Isolate Context Meter behind optional read, worker and thread footer registrations.
 
 - Isolate Send to Thread registration and discover its tests locally. Keep existing task cards readable without the send action.

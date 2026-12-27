@@ -5,19 +5,21 @@ import type {SessionPartProps} from '@earendil-works/pi-roam/v1/web/transcript';
 import {receipt} from './receipt.ts';
 import {Threads} from '../../contract.ts';
 import {useThreads} from '../../catalog.tsx';
-import {enabled,useLanguage} from '../../preferences.ts';
+import type {UseAfterFirstSend} from '../../features-web.tsx';
+import {useLanguage} from '../../preferences.ts';
 import {en,ptBR} from './strings.ts';
 
 const none=[] as const;
-export function useSendToThread({session,conversation}:SessionPartProps){
+export function useSendToThread({session,conversation}:SessionPartProps,useAfterFirstSend:UseAfterFirstSend){
   const me=useMe(),person=me?.kind==='person'?me.person:'';
   const [language]=useLanguage(person);
   const t=language.localeCode==='pt-BR'?ptBR:en;
   const hold=useHeld(Threads,{session},none);
   const can=hold.kind==='ready'?hold.held.can:undefined;
   const send=can?.send,configure=can?.configure;
-  const action=useAction(send),title=useAction(configure);
+  const action=useAction(send);
   const {refresh}=useThreads(session);
+  const afterFirstSend=useAfterFirstSend(person,configure,refresh);
   const editor=Composer.useActions();
   const {disabled,readOnly}=Composer.useStatus();
   const allowed=Composer.useValue(v=>v.length===1&&typeof v[0]==='string'&&!!v[0].trim()&&v[0].length<=32000);
@@ -38,7 +40,7 @@ export function useSendToThread({session,conversation}:SessionPartProps){
     // Never erase edits made while waiting for the worker.
     if(editor.getValue()===draft&&editor.insert('',{at:{start:0,end:text.length}}))editor.clearHistory();
     refresh();
-    if(configure&&enabled(person))void title.run(ctx=>configure.suggest({conversation:result.value,automatic:true},ctx)).then(refresh,()=>{});
+    afterFirstSend?.(result.value);
   }
   return {active:direct,label:t.inThread,title:t.sendThread,icon:<SubdirectoryArrowRightIcon/>,
     pending:action.pending,error:action.error,submit};
