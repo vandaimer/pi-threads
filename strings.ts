@@ -1,7 +1,5 @@
 export const en = {
   localeCode: "en-US",
-  "expand": "Show more",
-  "collapse": "Show less",
   openThreads:"Open threads",
   "respond": "Reply in thread",
   "reply": "reply",
@@ -45,8 +43,6 @@ export const en = {
 
 export const ptBR: typeof en = {
   localeCode: "pt-BR",
-  "expand": "Mostrar mais",
-  "collapse": "Mostrar menos",
   openThreads:"Abrir threads",
   "respond": "Responder em thread",
   "reply": "resposta",

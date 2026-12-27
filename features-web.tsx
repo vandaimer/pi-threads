@@ -1,4 +1,5 @@
-import type {ReactElement,ReactNode,ComponentType} from 'react';
+import {SourcePreview} from './features/source-preview/web.tsx';
+import type {ReactElement,ReactNode,ComponentType,RefObject} from 'react';
 import type {Hold} from '@earendil-works/pi-roam/v1/web';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
 import type {SessionPartProps} from '@earendil-works/pi-roam/v1/web/transcript';
@@ -55,3 +56,11 @@ export const useThreadExtras=features.useThreadExtras??(()=>undefined);
 export const useAfterFirstSend=features.useAfterFirstSend??(()=>undefined);
 const useAction=features.useComposerAction??(()=>undefined);
 export function useComposerAction(props:SessionPartProps){return useAction(props,useAfterFirstSend)}
+
+export type TranscriptProps=SessionPartProps & Pick<ThreadInfo,'at'> & {
+  pane:RefObject<HTMLDivElement|null>;locale:string;
+};
+const transcript:{preview?:ComponentType<TranscriptProps>}={
+  preview:SourcePreview,
+};
+export const TranscriptPreview=transcript.preview;

@@ -23,7 +23,7 @@ function words(node:Part):string{
   }
 }
 
-export function originText(text:string,limit=600):string{
+export function originText(text:string,limit:number):string{
   // The worker clips previews by UTF-16 units, occasionally just before a surrogate pair.
   const source=text.length>=limit-1?repairOpenEnd(text,githubTags).text||text:text;
   return parse(source,{allowedTags:githubTags,breaks:true}).map(words).join('\n').replace(/\n+/g,'\n').trim();

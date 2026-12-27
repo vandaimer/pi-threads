@@ -33,7 +33,7 @@ try {
   const {openNodeSqliteStorage}=await import(base+'/packages/durable/dist/storage/sqlite/node.js');
   const {inputDraft}=await import(root+'/dist/plugins/harness/contract.js');
   const {independentThread,threadFor}=await import(plugin+'/fork.ts');
-  const {listThreads,renameThread,sources,excerpt,ThreadOrigin}=await import(plugin+'/index-worker.ts');
+  const {listThreads,renameThread,sources,ThreadOrigin}=await import(plugin+'/index-worker.ts');
   const {featureExtensions}=await import(plugin+'/features-worker.ts');
   const registry=createRegistry();
   for(const extension of featureExtensions)registry.install(extension);
@@ -70,8 +70,6 @@ try {
     assert.equal(id,again);
     assert.notEqual(id,generic.id);
     const key=String(id),thread=await h.conversation(id,ctx);
-    assert.equal(await excerpt(open,parent,key,ctx),'');
-    await assert.rejects(excerpt(open,parent,String(generic.id),ctx));
     const seed=await thread.context(ctx);
     assert.equal(seed.head.head,at);
     assert.equal(seed.messages.length,1);
@@ -180,7 +178,6 @@ try {
     assert.ok(![one,two].includes(anchored));
     const independent=await db.conversation(one,ctx);
     assert.deepEqual((await independent.context(ctx)).messages,[]);
-    assert.equal(await excerpt(open,parent,String(one),ctx),'');
     await (await independent.submit(draft('Separate topic'),ctx)).wait(ctx);
     assert.equal(await db.commit(tx=>tx.latestEntryId(main.id),ctx),tip.id);
     const [row]=await list();
@@ -199,7 +196,7 @@ try {
     await db.commit(tx=>focus(tx,reset.id,chosen.id),ctx);
     assert.deepEqual(await reset.context(ctx),saved);
     for await(const {module} of featureModules('tests/*.integration.mjs'))
-      await module.default({plugin,open,main,original,ctx,db,base,seed,at,independent,saved,write,models,answer,draft,fixture});
+      await module.default({plugin,open,main,original,ctx,db,base,seed,at,independent,saved,write,models,answer,draft,fixture,shortThread:key,unrelated:String(generic.id),independentKey:String(one)});
     console.log('OK: both source roles, no earlier history, one-time upgrade preserving thread replies and main context');
     console.log('OK: index, pagination, busy status, ordering, fork and inheritance exclusions, clean excerpts, titles and SQLite reopen.');
   } finally {gate.resolve();await open.durable.close(ctx)}

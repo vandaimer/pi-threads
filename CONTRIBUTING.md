@@ -58,3 +58,7 @@ Delete `features/automatic-titles/` and its import and contribution lines in the
 ### Model Sync
 
 Delete `features/model-sync/` and its `modelSync` and `syncBeforeSubmit` import and contribution lines in the three composition files. Leave the optional slots and use a distinct wire version. Without synchronization the thread keeps its own model. The first-send hook can still run after a read-only check.
+
+### Source Preview
+
+Remove `features/source-preview/` plus `sourcePreview` and `SourcePreview` imports and contributions in the three composition files. Leave the slots and use a distinct wire version. Without the preview the native origin remains visible. Navigation and context isolation are still core responsibilities.
