@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check feature boundaries and automate full, single-feature removal, core-only and history compatibility tests.
+
 - Show unread indicators only for final assistant answers. Sending a follow-up or stopping a turn without an answer leaves the previous read state intact.
 
 - Move read marks, badges, labels and the mark-read menu into an optional browser feature.
