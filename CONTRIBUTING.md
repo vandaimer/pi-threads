@@ -54,3 +54,7 @@ Remove `features/context-meter/` and its import and contribution lines (`context
 ### Automatic Titles
 
 Delete `features/automatic-titles/` and its import and contribution lines in the three composition files (including `titleExtension`, `useAfterFirstSend`, `useThreadExtras` and `ThreadSettings` registrations). Keep the optional slots and use a distinct wire version. Manual rename and persisted titles stay in core.
+
+### Model Sync
+
+Delete `features/model-sync/` and its `modelSync` and `syncBeforeSubmit` import and contribution lines in the three composition files. Leave the optional slots and use a distinct wire version. Without synchronization the thread keeps its own model. The first-send hook can still run after a read-only check.

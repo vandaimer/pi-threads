@@ -24,9 +24,9 @@ export const Threads=threads.remote('threads',{
     independent:method(obj({parent:ConversationKey}),ConversationKey),
     branch:method(obj({parent:ConversationKey,at:entry}),ConversationKey),
     prepare:method(obj({conversation:ConversationKey})),
-    sync:method(obj({parent:ConversationKey,conversation:ConversationKey}),bool()),
+    ...features.modelMethods,
     rename:method(obj({conversation:ConversationKey,title:str({min:1,max:120})})),
     sources:method(obj({before:int({min:0})}),obj({items:arr(Source),next:int({min:0})})),
   },
-  ticks:{read:{gives:['list','sources','excerpt',...features.contextReads]},send:{gives:[...features.send,'independent','branch','rename','prepare']},configure:{gives:['sync',...features.automaticConfigure]}}
+  ticks:{read:{gives:['list','sources','excerpt',...features.contextReads]},send:{gives:[...features.send,'independent','branch','rename','prepare']},configure:{gives:[...features.modelConfigure,...features.automaticConfigure]}}
 });

@@ -7,6 +7,16 @@ import type {useThreads} from './catalog.tsx';
 import {useSendToThread} from './features/send-to-thread/web.tsx';
 import {TitleSettings,useAutomaticTitle,useTitleExtras} from './features/automatic-titles/web.tsx';
 
+import type {Context} from '@earendil-works/pi-roam/v1';
+import {syncBeforeSubmit} from './features/model-sync/web.ts';
+
+export type BeforeSubmit=(configure:NonNullable<Configure>,
+  target:{parent:ConversationKey;conversation:ConversationKey},ctx:Context)=>Promise<boolean>;
+const submission:{beforeSubmit?:BeforeSubmit}={
+  beforeSubmit:syncBeforeSubmit,
+};
+export const beforeSubmit=submission.beforeSubmit;
+
 import type {SessionId} from '@earendil-works/pi-roam/v1';
 import {ThreadMeter} from './features/context-meter/web.tsx';
 

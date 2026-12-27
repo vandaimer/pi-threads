@@ -2,6 +2,7 @@ import type {RequireActiveMain,Resolve} from './worker.ts';
 import {contextMeter} from './features/context-meter/worker.ts';
 import {automaticTitles,titleExtension} from './features/automatic-titles/worker.ts';
 import {sendToThread} from './features/send-to-thread/worker.ts';
+import {modelSync} from './features/model-sync/worker.ts';
 
 export const featureExtensions=[
   titleExtension,
@@ -10,6 +11,7 @@ export const featureExtensions=[
 export function featureHandlers(requireActiveMain:RequireActiveMain,resolve:Resolve){
   return {
     ...contextMeter(resolve),
+    ...modelSync(resolve),
     ...automaticTitles(resolve),
     ...sendToThread(requireActiveMain),
   };

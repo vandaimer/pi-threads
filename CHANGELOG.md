@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Isolate idle model synchronization and its pre-submit hook.
+
 - Move title generation, notice, preferences and confirmation UI into an optional feature.
 
 - Isolate Context Meter behind optional read, worker and thread footer registrations.
