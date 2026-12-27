@@ -6,6 +6,7 @@ import {modelSync} from './features/model-sync/worker.ts';
 import {automaticTitles,titleExtension} from './features/automatic-titles/worker.ts';
 
 export const featureExtensions=[
+  // One contribution per line for the removal matrix.
   titleExtension,
 ] as const;
 

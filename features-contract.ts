@@ -14,13 +14,16 @@ export const methods={
   ...automaticTitles.methods,
 };
 export const read=[
+  // One contribution per line for the removal matrix.
   ...sourcePreview.read,
   ...contextMeter.read,
 ] as const;
 export const send=[
+  // One contribution per line for the removal matrix.
   ...sendToThread.send,
 ] as const;
 export const configure=[
+  // One contribution per line for the removal matrix.
   ...modelSync.configure,
   ...automaticTitles.configure,
 ] as const;
