@@ -1,3 +1,4 @@
+import {copyPlugin,featureModules} from './tests/fixtures.mjs';
 // Contributor test only. No account, external model, real workspace or host edits.
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -61,11 +62,8 @@ const provider=http.createServer(async(req,res)=>{
 });
 let browser,started=false,phase='setup';
 try{
-  fs.mkdirSync(plugin);
   fs.mkdirSync(state);
-  fs.cpSync('features',join(plugin,'features'),{recursive:true});
-  for(const name of fs.readdirSync('.'))if(/\.(tsx?|css|json|md)$/.test(name))
-    fs.copyFileSync(name,join(plugin,name));
+  copyPlugin(plugin);
   await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
   fs.writeFileSync(join(state,'models.json'),JSON.stringify({providers:{fixture:{
     api:'openai-completions',baseUrl:'http://127.0.0.1:'+provider.address().port+'/v1',
@@ -330,39 +328,18 @@ try{
   await language.filter({hasText:'Português'}).waitFor();
   assert.equal(await automatic.getAttribute('aria-checked'),'false');
   await closePersonal();
-  phase='direct thread sends';
-  const initialRequests=requests.length;
-  const direct=page.locator('[data-thread-send]');
+  phase='main composer control';
   const control=page.locator('[data-thread-control]');
   assert.equal(await control.count(),1);
   assert.equal(await control.getAttribute('title'),'Abrir threads');
-  const size=await control.boundingBox();
-  await editors.first().fill('Test draft');
-  await direct.waitFor();
-  assert.equal(await direct.getAttribute('title'),'Enviar para uma thread');
-  assert.equal((await direct.boundingBox()).width,size.width);
-  await editors.first().fill('');
-  await direct.waitFor({state:'detached'});
-  assert.equal(await control.getAttribute('title'),'Abrir threads');
-  for(const name of ['A1','A2','A3']){
-    await editors.first().fill('Task '+name);
-    await direct.click();
-    await page.waitForFunction(()=>!document.querySelector('[contenteditable=true]').textContent.trim());
-    await direct.waitFor({state:'detached'});
-    await page.locator('[data-thread-task]').filter({hasText:'Task '+name}).waitFor();
+  const afterReinstall=[];
+  for await(const {path,module} of featureModules('tests/*.e2e.mjs')){
+    phase=path;
+    const verify=await module.default({page,control,editors,send,requests,slot,waitText});
+    if(verify)afterReinstall.push({path,verify});
   }
-  await page.waitForFunction(()=>document.querySelectorAll('[data-thread-task]').length===3);
-  await send(editors.first(),'Fourth normal input');
-  const taskLinks=page.locator('[data-row-key]').filter({has:page.locator('[data-thread-task]')}).locator('button[data-populated=true]');
-  await taskLinks.nth(2).waitFor();
-  await slot('answer').nth(1).waitFor();
-  assert.equal(requests.length,initialRequests+4);
-  for(const name of ['A1','A2','A3']){
-    const matching=requests.slice(initialRequests).filter(r=>JSON.stringify(r.messages).includes('Task '+name));
-    assert.equal(matching.length,1);
-    assert.ok(JSON.stringify(matching[0].messages).includes('side thread'));
-  }
-  console.log('OK: direct A1/A2/A3 and normal fourth send');
+  const userCount=await slot('user').count(),answerCount=await slot('answer').count();
+  assert.ok(userCount>0&&answerCount>0);
   phase='remove';
   cli('plugin','remove',plugin);
   await page.locator('[data-pi-threads-slot]').first().waitFor({state:'detached'});
@@ -371,12 +348,16 @@ try{
   phase='reinstall';
   cli('plugin','install',plugin,'--yes');
   await slot('rail').filter({hasText:'Renamed branch'}).waitFor();
-  await taskLinks.nth(2).waitFor();
-  assert.equal(await slot('user').count(),5);
-  assert.equal(await slot('answer').count(),2);
-  await taskLinks.nth(1).click();
-  await waitText(page.locator('[data-pi-threads-conversation]'),'Task A2');
-  assert.doesNotMatch(await page.locator('[data-pi-threads-conversation]').innerText(),/Task A[13]/);
+  await slot('user').nth(userCount-1).waitFor({state:'attached'});
+  await slot('answer').nth(answerCount-1).waitFor({state:'attached'});
+  assert.equal(await slot('user').count(),userCount);
+  assert.equal(await slot('answer').count(),answerCount);
+  for(const {path,verify} of afterReinstall){
+    phase=path+' after reinstall';
+    await verify();
+  }
+  await slot('rail').filter({hasText:'Renamed branch'}).click();
+  await waitText(side,'Second message');
   phase='concurrent main and thread runs';
   const mainStop=page.locator('[data-composer-stop]').first();
   const threadStop=side.locator('[data-composer-stop]');
