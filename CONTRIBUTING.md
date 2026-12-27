@@ -50,3 +50,7 @@ Verify install → use → disable → enable → remove → reinstall on an unm
 ### Context Meter
 
 Remove `features/context-meter/` and its import and contribution lines (`contextMeter.*`, `contextMeter(resolve)` and `component:ThreadMeter`) in the three composition files. Leave the empty registries in place. A build without `meter` needs a distinct wire version (not v8 or v9). The footer defaults to rendering nothing. E2E modules may export `beforeIndependent` and `afterIndependent` to check the same thread before and after its first message.
+
+### Automatic Titles
+
+Delete `features/automatic-titles/` and its import and contribution lines in the three composition files (including `titleExtension`, `useAfterFirstSend`, `useThreadExtras` and `ThreadSettings` registrations). Keep the optional slots and use a distinct wire version. Manual rename and persisted titles stay in core.

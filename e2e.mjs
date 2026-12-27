@@ -22,33 +22,30 @@ function cli(...args){
 }
 const calls=[];
 const requests=[];
-let failed=false;
-const failTitle=process.env.FAIL_TITLE==='1';
+const scenarios=await Array.fromAsync(featureModules('tests/*.e2e.mjs'));
 const provider=http.createServer(async(req,res)=>{
   let body='';
   for await(const part of req)body+=part;
   const {model}=JSON.parse(body||'{}');
-  const title=body.includes('word thread title');
-  if(!title)requests.push(JSON.parse(body));
-  if(title&&failTitle&&!failed&&body.includes('Other branch')){
-    failed=true;
-    calls.push(model);
+  calls.push(model);
+  const extra=scenarios.map(({module})=>module.auxiliary?.(body,calls.length)).find(Boolean);
+  if(!extra)requests.push(JSON.parse(body));
+  if(extra?.error){
     res.writeHead(400,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({error:{message:'Simulated title failure'}}));
+    res.end(JSON.stringify({error:{message:extra.error}}));
     return;
   }
-  calls.push(model);
   res.writeHead(200,{'Content-Type':'text/event-stream'});
   const write=(delta,finish_reason=null)=>res.write('data: '+JSON.stringify({
     id:'test'+calls.length,object:'chat.completion.chunk',created:Math.floor(Date.now()/1000),model,
     choices:[{index:0,delta,finish_reason}]
   })+'\n\n');
   // Hold a real streamed turn open until Stop cancels it.
-  if(!title&&JSON.stringify(requests.at(-1).messages.at(-1)).includes('Stop fixture')){
+  if(!extra&&JSON.stringify(requests.at(-1).messages.at(-1)).includes('Stop fixture')){
     write({role:'assistant',content:'Waiting for interruption'});
     return;
   }
-  if(!title&&body.includes('Check earlier context')&&requests.at(-1).messages.at(-1).role==='user'){
+  if(!extra&&body.includes('Check earlier context')&&requests.at(-1).messages.at(-1).role==='user'){
     const code='return await tools.pi__context__tools__read({mode:"tail",count:6})';
     write({role:'assistant',tool_calls:[{index:0,id:'call_history',type:'function',
       function:{name:'codemode',arguments:JSON.stringify({code})}}]});
@@ -56,7 +53,7 @@ const provider=http.createServer(async(req,res)=>{
     res.end('data: [DONE]\n\n');
     return;
   }
-  write({role:'assistant',content:title?'Generated topic '+calls.length:'Synthetic reply '+calls.length+(calls.length===1?' **bold** [label](https://example.invalid/)\n### Heading\n'+' sample'.repeat(60):'')});
+  write({role:'assistant',content:extra?.content??'Synthetic reply '+calls.length+(calls.length===1?' **bold** [label](https://example.invalid/)\n### Heading\n'+' sample'.repeat(60):'')});
   write({},'stop');
   res.end('data: [DONE]\n\n');
 });
@@ -92,7 +89,6 @@ try{
   await page.goto(link);
   await page.getByText('Coding',{exact:true}).first().click();
   const language=page.locator('[data-pithreads-language]');
-  const automatic=page.locator('[data-pithreads-auto]');
   const ownerRow=page.locator('[data-pithreads-settings]');
   const group=page.locator('[data-things-this-pi]');
   const personal=async()=>{
@@ -104,11 +100,19 @@ try{
     await page.locator('[data-me-close]').click();
     await language.waitFor({state:'detached'});
   };
+  const action=name=>page.getByRole('menuitem',{name,exact:true});
+  const button=name=>page.getByRole('button',{name,exact:true}).last();
+  async function checkpoint(name,reinstalled=false){
+    for(const {path,module} of scenarios)if(module[name]){
+      phase=path+' '+name;
+      await module[name]({page,calls,slot,side:page.locator('[data-pi-threads-conversation]'),personal,closePersonal,action,button,reinstalled});
+    }
+  }
   phase='native settings before first thread';
   await page.locator('[data-coding-pi-settings]').click();
   await group.locator('[data-pithreads-settings]').click();
   await language.filter({hasText:'English'}).waitFor();
-  assert.equal(await automatic.getAttribute('aria-checked'),'true');
+  await checkpoint('initialSettings');
   await language.click();
   await page.locator('[data-pick-option="pt-BR"]').click();
   await page.keyboard.press('Escape');
@@ -125,9 +129,6 @@ try{
   await slot('answer').click();
   phase='branch from answer';
   await editors.nth(1).waitFor();
-  phase='one-time notice';
-  const action=name=>page.getByRole('menuitem',{name,exact:true});
-  const button=name=>page.getByRole('button',{name,exact:true}).last();
   phase='compact original answer';
   const header=page.locator('[data-pi-threads-header]');
   assert.equal(await header.locator('select').count(),0);
@@ -150,22 +151,11 @@ try{
   await original.waitFor();
   await origin.getByText('Show less').click();
   await original.waitFor({state:'hidden'});
-  const disableFirst=process.env.DISABLE_FIRST==='1';
-  await button(disableFirst?'Disable':'Got it').click();
-  phase='automatic title';
+  await checkpoint('beforeFirst');
   await send(editors.nth(1),'First branch');
-  if(disableFirst){
-    await slot('answer').filter({hasText:'2 replies'}).waitFor();
-    await personal();
-    assert.equal(await automatic.getAttribute('aria-checked'),'false');
-    assert.deepEqual(calls,['sample-a','sample-a']);
-    await closePersonal();
-    await button('Thread options').click();
-    await action('Generate AI title').click();
-    await button('Confirm and generate').click();
-  }
-  await slot('rail').filter({hasText:'Generated topic 3'}).waitFor();
+  await checkpoint('afterFirst');
   await slot('answer').filter({hasText:'2 replies'}).waitFor();
+  const firstName=await header.locator('strong').innerText();
   phase='request context';
   const branchBody=JSON.stringify(requests[1].messages);
   assert.ok(branchBody.includes('This is a side thread')&&branchBody.includes('pi__context__tools__read'));
@@ -184,12 +174,12 @@ try{
   await send(editors.nth(1),'Second message');
   phase='second reply';
   await slot('answer').filter({hasText:'4 replies'}).waitFor();
-  assert.deepEqual(calls,['sample-a','sample-a','sample-a','sample-b']);
+  assert.deepEqual(requests.map(r=>r.model),['sample-a','sample-a','sample-b']);
   assert.ok(!JSON.stringify(requests[2].messages).includes('Example question'));
   assert.ok(JSON.stringify(requests[2].messages).includes('First branch'));
   phase='open preferences';
   await personal();
-  if(!failTitle&&await automatic.getAttribute('aria-checked')==='true')await automatic.click();
+  await checkpoint('secondSettings');
   phase='language and human source';
   await language.click();
   await page.locator('[data-pick-option="pt-BR"]').click();
@@ -205,29 +195,12 @@ try{
   await page.locator('[data-transcript]').last().locator('[data-transcript-user]').first().waitFor();
   await origin.getByText('Mostrar menos').click();
   phase='human branch send';
-  assert.equal(await button('Entendi').count(),0);
+  await checkpoint('beforeOther');
   await send(editors.nth(1),'Other branch');
   await slot('user').filter({hasText:'2 respostas'}).waitFor();
-  phase=failTitle?'failed automatic title recovery':'disabled and manual generation';
-  await page.waitForTimeout(500);
-  const beforeManual=failTitle?6:5;
-  assert.equal(calls.length,beforeManual);
-  assert.equal(failed,failTitle);
-  await button('Opções da thread').click();
-  phase='manual menu item';
-  await action('Gerar título com IA').click();
-  phase='recover title confirmation';
-  await button('Confirmar e gerar').click();
-  phase='recovered title result';
-  await slot('rail').filter({hasText:'Generated topic '+(beforeManual+1)}).waitFor();
-  assert.equal(calls[beforeManual],'sample-b');
-  if(failTitle){
-    await personal();
-    await automatic.click();
-    await closePersonal();
-  }
+  await checkpoint('afterOther');
   phase='return to answer branch';
-  await slot('rail').filter({hasText:'Generated topic 3'}).click();
+  await slot('rail').filter({hasText:firstName}).click();
   await waitText(page.locator('[data-transcript]').last(),'Second message');
   await origin.getByText('Mostrar mais').waitFor();
   phase='on-demand context';
@@ -244,7 +217,7 @@ try{
   await button('Opções da thread').click();
   await action('Renomear').waitFor();
   await action('Ver origem').waitFor();
-  assert.equal(await action('Gerar título com IA').count(),0);
+  await checkpoint('namedMenu');
   await page.keyboard.press('Escape');
   await action('Renomear').waitFor({state:'hidden'});
   await button('Opções da thread').click();
@@ -270,7 +243,7 @@ try{
   await button('Opções da thread').click();
   await action('Renomear').waitFor();
   await action('Ver origem').waitFor();
-  assert.equal(await action('Gerar título com IA').count(),0);
+  await checkpoint('namedMenu');
   await page.mouse.click(10,10);
   await action('Renomear').waitFor({state:'hidden'});
   phase='back to thread list';
@@ -291,10 +264,10 @@ try{
   assert.equal(requests.length,beforeNew);
   const side=page.locator('[data-pi-threads-conversation]');
   assert.equal(await side.locator('[data-transcript-user]:visible,[data-transcript-answer]:visible').count(),0);
-  for await(const {module} of featureModules('tests/*.e2e.mjs'))await module.beforeIndependent?.({side});
+  await checkpoint('beforeIndependent');
   await send(editors.nth(1),'Independent idea');
   await side.locator('[data-transcript-answer="final"]:visible').waitFor();
-  for await(const {module} of featureModules('tests/*.e2e.mjs'))await module.afterIndependent?.({side});
+  await checkpoint('afterIndependent');
   assert.equal(requests.length,beforeNew+1);
   const independent=JSON.stringify(requests[beforeNew].messages);
   assert.ok(independent.includes('Independent idea')&&!/Example question|Synthetic reply 1|First branch/.test(independent));
@@ -320,14 +293,14 @@ try{
   await waitText(page.locator('[data-transcript]').last(),'Second message');
   await personal();
   await language.filter({hasText:'Português'}).waitFor();
-  assert.equal(await automatic.getAttribute('aria-checked'),'false');
+  await checkpoint('retainedSettings');
   await closePersonal();
   phase='main composer control';
   const control=page.locator('[data-thread-control]');
   assert.equal(await control.count(),1);
   assert.equal(await control.getAttribute('title'),'Abrir threads');
   const afterReinstall=[];
-  for await(const {path,module} of featureModules('tests/*.e2e.mjs')){
+  for(const {path,module} of scenarios){
     phase=path;
     const verify=await module.default?.({page,control,editors,send,requests,slot,waitText});
     if(verify)afterReinstall.push({path,verify});
@@ -382,7 +355,7 @@ try{
   await page.locator('[data-coding-pi-settings]').click();
   await ownerRow.click();
   await language.filter({hasText:'Português'}).waitFor();
-  assert.equal(await automatic.getAttribute('aria-checked'),'false');
+  await checkpoint('retainedSettings',true);
   await page.keyboard.press('Escape');
   await language.waitFor({state:'detached'});
   const settingsUrl=page.url();
@@ -405,8 +378,7 @@ try{
   }
   assert.deepEqual(errors,[]);
   console.log('OK: shared native settings, live language, disable, re-enable and retained preferences');
-  if(failTitle)console.log('OK: manual recovery from failed automatic title');
-  console.log('OK: title notice, '+(disableFirst?'immediate opt-out':'automatic generation')+', manual titles, real install, both compact origins, model change, localization, rename, cross-session navigation, removal and reinstall');
+  console.log('OK: real install, both compact origins, model change, localization, rename, cross-session navigation, removal and reinstall');
 }catch{
   console.error('E2E failed at '+phase);
   process.exitCode=1;
