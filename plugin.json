@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "name": "pithreads.core",
   "title": "Pi Threads",
   "description": "Start a side conversation in Pi Roam or reply in a thread from a specific message.",
@@ -10,6 +10,7 @@
     "pi.sessions",
     "pi.harness",
     "pi.mentions",
+    "pi.providers",
     "pi.preferences"
   ],
   "default": "on"

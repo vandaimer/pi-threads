@@ -86,6 +86,8 @@ The reply count includes your follow-ups and Pi's answers, not the source or too
 
 ## How context works
 
+Click **Context** below the thread composer to see the estimated tokens in use, remaining model window (when known), and a breakdown of the active context. The starting label distinguishes independent threads from replies to a single message. History lookups count as tool results, not as the original message. The total uses the latest applicable model usage plus estimates for subsequent messages; category estimates can differ from that total. The meter is read-only and leaves compaction to Pi Roam.
+
 ![A side thread branches from the selected message. Later main chat messages stay on the original path.](docs/brand/context.svg)
 
 | What you do | What Pi sees |
@@ -133,7 +135,7 @@ Choose the provider, model and thinking level in the main conversation. With Con
 
 ## Compatibility
 
-- **Pi Roam:** 1.11.0 or 1.12.0, with Coding, Sessions, Transcript, Mentions, Harness and Preferences enabled. The 0.9.5 walkthrough was tested on 1.12.0.
+- **Pi Roam:** 1.11.0 or 1.12.0, with Coding, Sessions, Transcript, Mentions, Harness, Providers and Preferences enabled. The 0.9.5 walkthrough was tested on 1.12.0.
 - **If inline controls are missing:** Open **Threads** from the main composer or the side area's **+** menu, select **From message**, then choose the source. Inline controls depend on Pi Roam's message and session markup. Inactive sessions are discovered when opened.
 - **Removal:** Disable or remove Pi Threads in the plugin manager. Its controls disappear without modifying Pi Roam files. Conversation history and browser preferences, including read markers and session hints, are preserved.
 

@@ -15,6 +15,7 @@ import {useThreads} from './catalog.tsx';
 import {en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
 import {originText} from './origin-text.ts';
+import {ThreadMeter} from './thread-meter.tsx';
 import {Origin} from './origin.tsx';
 import {PersonalSettings,PiSettingsRow} from './settings.tsx';
 import {Inline,Rail,useSelection,useActiveThread} from './inline.tsx';
@@ -267,7 +268,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
   const check=mentions.kind==='ready'?mentions.held.can.send?.check:undefined;
   const can=feed.kind==='ready'?feed.held.can:undefined;
   const sender=can?.send;
-  const view=feed.kind==='ready'?feed.held.data.view as {docs?:{'pi.live'?:{run?:unknown}}}|null:null;
+  const view=feed.kind==='ready'?feed.held.data.view as {entries?:{id:number}[];docs?:{'pi.live'?:{run?:unknown}}}|null:null;
   const busy=view?.docs?.['pi.live']?.run!==undefined;
   const configure=threads.kind==='ready'?threads.held.can.configure:undefined;
   const title=useAction(configure);
@@ -304,6 +305,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
         }
         return result;
       }}/></TranscriptDock>}
+    <ThreadMeter session={session} conversation={conversation} t={t} at={at} busy={busy} tail={view?.entries?.at(-1)?.id??0}/>
   </div></AttachDrop>;
 }
 

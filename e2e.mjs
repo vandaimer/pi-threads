@@ -286,8 +286,16 @@ try{
   assert.equal(requests.length,beforeNew);
   const side=page.locator('[data-pi-threads-conversation]');
   assert.equal(await side.locator('[data-transcript-user]:visible,[data-transcript-answer]:visible').count(),0);
+  const meter=side.locator('[data-thread-meter]');
+  await meter.getByText('Início sem mensagens do principal').click();
+  await meter.getByText(/≈ 0 .*tokens/).waitFor();
+  await meter.locator('button').click();
   await send(editors.nth(1),'Independent idea');
   await side.locator('[data-transcript-answer="final"]:visible').waitFor();
+  await meter.locator('button').click();
+  await meter.getByText(/≈ [1-9].*tokens/).waitFor();
+  await meter.getByText(/Tokens livres estimados/).waitFor();
+  await meter.locator('button').click();
   assert.equal(requests.length,beforeNew+1);
   const independent=JSON.stringify(requests[beforeNew].messages);
   assert.ok(independent.includes('Independent idea')&&!/Example question|Synthetic reply 1|First branch/.test(independent));
