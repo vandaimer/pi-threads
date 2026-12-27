@@ -13,7 +13,8 @@ export function messages(frame:HTMLElement,session:string,conversation:string):A
     if(!match||!Number.isSafeInteger(Number(match[1])))continue;
     const user=parent.querySelector('[data-transcript-user="own"],[data-transcript-user="person"]');
     const answer=parent.querySelector('[data-transcript-answer="final"]');
-    if(user&&parent.dataset.rowKey==='e:'+match[1])anchors.push({parent,key:match[1],kind:'user'});
+    if(parent.querySelector('[data-thread-task]'))anchors.push({parent,key:match[1],kind:'user'});
+    else if(user&&parent.dataset.rowKey==='e:'+match[1])anchors.push({parent,key:match[1],kind:'user'});
     else if(answer&&!user)anchors.push({parent,key:match[1],kind:'answer'});
   }
   return anchors;

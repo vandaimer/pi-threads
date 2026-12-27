@@ -29,6 +29,7 @@ try {
   for(const name of ['meter.ts','context.ts','titles.ts','sync.ts','fork.ts','index-worker.ts','strings.ts','package.json']){
     cpSync(name,join(plugin,name));
   }
+  cpSync('features',join(plugin,'features'),{recursive:true});
   symlinkSync(base+'/node_modules',join(tmp,'node_modules'),'dir');
   const {Harness,createRegistry}=await import(base+'/packages/durable/dist/index.js');
   const {openNodeSqliteStorage}=await import(base+'/packages/durable/dist/storage/sqlite/node.js');
@@ -246,6 +247,17 @@ try {
     const stats=checkMeter(await independent.context(ctx),0);
     assert.equal(stats.source,0);assert.ok(stats.chat>0);
     console.log('OK: independent threads, distinct siblings, no main writes or inherited model messages');
+    const {publish}=await import(plugin+'/features/send-to-thread/worker.ts');
+    const author={kind:'person',name:'Fixture',person:'00000000-0000-7000-8000-000000000001'};
+    const post=(id,text)=>publish(open,main.id,author,text,id,ctx);
+    const beforeTask=(await original.context(ctx)).messages;
+    const [a,b,c,retry]=await Promise.all([post('a','A1'),post('b','A2'),post('c','A3'),post('b','A2')]);
+    assert.equal(b,retry);
+    assert.equal(new Set([a,b,c]).size,3);
+    await assert.rejects(post('a','changed'),/Conflicting/);
+    assert.deepEqual((await original.context(ctx)).messages,beforeTask);
+    for(const id of [a,b,c])assert.deepEqual((await (await db.conversation(id,ctx)).context(ctx)).messages,[]);
+    console.log('OK: direct thread receipts, concurrent retry, empty child contexts and unchanged main prompt');
     const reset=await original.fork(chosen.id,{ownership:{kind:'ownerless'}},ctx);
     await db.commit(async tx=>{
       Object.assign(await tx.doc(ThreadOrigin,reset.id),{thread:reset.id,parent:main.id,at:chosen.id});

@@ -1,3 +1,4 @@
+import {dispatch} from './features/send-to-thread/worker.ts';
 import {measure} from './meter.ts';
 import {t} from './strings.ts';
 import {defineFacet,until,invalid,type Context} from '@earendil-works/pi-roam/v1';
@@ -23,6 +24,14 @@ export default defineFacet((host,facet)=>{
       return {open,main:current.main};
     }
     return {
+      async dispatch({parent,text,id},ctx){
+        const {open,main}=await resolve(ctx);
+        if(main!==parent||principal?.kind!=='person')throw invalid('args',t.main);
+        await open.ready(ctx);
+        const active=await resolve(ctx);
+        if(active.open!==open||active.main!==main||open.closing)throw invalid('args',t.main);
+        return dispatch(open,conversationId(main),{kind:'person',person:principal.person,name:principal.name},text,id,ctx);
+      },
       async independent({parent},ctx){
         const {open,main}=await resolve(ctx);
         if(main!==parent)throw invalid('args',t.main);

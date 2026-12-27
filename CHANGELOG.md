@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.0]
+
+- Send plain text straight from the main composer to a background thread without starting a main turn.
+- Replace three composer controls with one contextual Threads / In thread button. Independent threads remain available from the panel.
+
 ## [0.11.0]
 
 - Show a read-only thread context meter with initial origin, active estimates and model window. Compaction stays native.

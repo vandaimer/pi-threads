@@ -1,3 +1,4 @@
+import {ThreadControl,TaskRow,type Task} from './features/send-to-thread/web.tsx';
 import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
@@ -39,9 +40,8 @@ function Header(props:SessionPartProps){
   const side=useSessionSide();
   if(!side||main.kind!=='ready'||main.main!==props.conversation)return null;
   return <>
-    <Button hierarchy="tertiary" density="compact" iconStart={<ChatBubbleIcon/>} onClick={()=>side.open(pane)}>Threads</Button>
-    <Inline {...props} show={()=>side.open(pane)} quick={(label,start,pending,error)=>
-      <IconButton data-pi-threads-new="" aria-label={label} title={error||label} disabled={pending} onClick={start}><AddIcon/></IconButton>}/>
+    <ThreadControl key={props.session+props.conversation} {...props} show={()=>side.open(pane)}/>
+    <Inline {...props} show={()=>side.open(pane)}/>
   </>;
 }
 
@@ -310,6 +310,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
 }
 
 export default defineFacet((_host,self)=>{
+  entryRenderer(self,threadsPlugin.entry<Task>('task'),TaskRow);
   entryRenderer(self,threadsPlugin.entry<{}>('independent'),()=> <span hidden data-pi-threads-start=""/>);
   self.contribute(Translations,messages.translations);
   self.contribute(PiSettings,[{slot:'this-pi',part:threadsPlugin.id('settings'),order:12,component:PiSettingsRow}]);

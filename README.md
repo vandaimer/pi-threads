@@ -38,9 +38,13 @@ This installs the Pi Roam plugin, not an extension for the standalone Pi termina
 
 ## Try it
 
+**Send to thread:** Write plain text in the main composer and click **In thread** (the **Threads** button changes as you type) instead of pressing Enter. The task appears in the main transcript as a Pi Threads entry, but only the new thread receives the request. Open the link under the task to follow up. Enter still sends normally. No attachments, chips or template expansion in this action (32,000 characters maximum).
+
+If sending fails, retry the same text in the same tab, even after reloading. The tab keeps a pending request ID keyed by a digest until acknowledged. This requires a secure browser context and session storage. Check the thread before retrying from another tab. The task card needs Pi Threads to render; removing the plugin does not erase the thread.
+
 ### 1. Start a topic or pick a message
 
-For a new topic, click **+** beside **Threads** in the main composer, or choose **Threads → New thread**. Type directly in the side panel. Nothing is posted to the main chat. Each new thread is separate and appears in the list after its first message.
+For a new topic, leave the main composer empty and choose **Threads → New thread**. Type directly in the side panel. Nothing is posted to the main chat. Each new thread is separate and appears in the list after its first message.
 
 For a follow-up, ask Pi: **“Plan the search API rollout.”** Under the answer, choose **Reply in thread**. You can also branch from your own question.
 
