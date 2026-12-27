@@ -105,6 +105,11 @@
   display:none;
 }
 
+/* A history snapshot is available to the reader, not part of this transcript. */
+[data-pi-threads-conversation] [data-transcript] [data-row-key]:has(~ [data-row-key] [data-pi-threads-start]) {
+  display:none;
+}
+
 .meter {
   flex:none;
   font:var(--semantic-typography-ui-secondary);

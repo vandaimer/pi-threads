@@ -38,7 +38,7 @@ This installs the Pi Roam plugin, not an extension for the standalone Pi termina
 
 ## Try it
 
-### 1. Pick a message
+### 1. Start a topic or pick a message
 
 For a new topic, click **+** beside **Threads** in the main composer, or choose **Threads → New thread**. Type directly in the side panel. Nothing is posted to the main chat. Each new thread is separate and appears in the list after its first message.
 
