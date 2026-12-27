@@ -1,5 +1,4 @@
 import {featureHandlers} from './features-worker.ts';
-import {measure} from './meter.ts';
 import {t} from './strings.ts';
 import {defineFacet,until,invalid,type Context} from '@earendil-works/pi-roam/v1';
 import {conversationId,conversationKey,type ConversationKey,type InputAuthor} from '@earendil-works/pi-roam/v1/harness';
@@ -12,6 +11,7 @@ import {independentThread,threadFor} from './fork.ts';
 import {excerpt,listThreads,renameThread,sources,ThreadOrigin,requireThread} from './index-worker.ts';
 import {titleExtension,suggest} from './titles.ts';
 
+export type Resolve=(ctx:Context)=>Promise<{open:OpenHarness;main:ConversationKey}>;
 export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
   open:OpenHarness;main:ConversationKey;author:Extract<InputAuthor,{kind:'person'}>;
 }>;
@@ -36,7 +36,7 @@ export default defineFacet((host,facet)=>{
       return {open,main,author:{kind:'person',person:principal.person,name:principal.name}};
     };
     return {
-      ...featureHandlers(requireActiveMain),
+      ...featureHandlers(requireActiveMain,resolve),
       async independent({parent},ctx){
         const {open,main}=await resolve(ctx);
         if(main!==parent)throw invalid('args',t.main);
@@ -77,15 +77,6 @@ export default defineFacet((host,facet)=>{
         const {open,main}=await resolve(ctx);
         await open.ready(ctx);
         return suggest(open,main,conversation,automatic,ctx);
-      },
-      async meter({conversation},ctx){
-        const {open,main}=await resolve(ctx);
-        const {id,at}=await open.durable.commit(tx=>requireThread(tx,main,conversation),ctx);
-        const thread=await open.durable.conversation(id,ctx);
-        if(!thread)throw invalid('args',t.missing);
-        const view=await thread.context(ctx);
-        const {model}=await thread.agent(ctx);
-        return {...measure(view,at),provider:model?.provider??'',model:model?.modelId??''};
       },
       async excerpt({conversation},ctx){
         const {open,main}=await resolve(ctx);

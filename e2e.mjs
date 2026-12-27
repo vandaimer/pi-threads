@@ -291,16 +291,10 @@ try{
   assert.equal(requests.length,beforeNew);
   const side=page.locator('[data-pi-threads-conversation]');
   assert.equal(await side.locator('[data-transcript-user]:visible,[data-transcript-answer]:visible').count(),0);
-  const meter=side.locator('[data-thread-meter]');
-  await meter.getByText('Início sem mensagens do principal').click();
-  await meter.getByText(/≈ 0 .*tokens/).waitFor();
-  await meter.locator('button').click();
+  for await(const {module} of featureModules('tests/*.e2e.mjs'))await module.beforeIndependent?.({side});
   await send(editors.nth(1),'Independent idea');
   await side.locator('[data-transcript-answer="final"]:visible').waitFor();
-  await meter.locator('button').click();
-  await meter.getByText(/≈ [1-9].*tokens/).waitFor();
-  await meter.getByText(/Tokens livres estimados/).waitFor();
-  await meter.locator('button').click();
+  for await(const {module} of featureModules('tests/*.e2e.mjs'))await module.afterIndependent?.({side});
   assert.equal(requests.length,beforeNew+1);
   const independent=JSON.stringify(requests[beforeNew].messages);
   assert.ok(independent.includes('Independent idea')&&!/Example question|Synthetic reply 1|First branch/.test(independent));
@@ -335,7 +329,7 @@ try{
   const afterReinstall=[];
   for await(const {path,module} of featureModules('tests/*.e2e.mjs')){
     phase=path;
-    const verify=await module.default({page,control,editors,send,requests,slot,waitText});
+    const verify=await module.default?.({page,control,editors,send,requests,slot,waitText});
     if(verify)afterReinstall.push({path,verify});
   }
   const userCount=await slot('user').count(),answerCount=await slot('answer').count();

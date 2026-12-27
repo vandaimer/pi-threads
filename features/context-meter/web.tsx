@@ -1,14 +1,15 @@
 import {useEffect,useState} from 'react';
-import type {SessionId} from '@earendil-works/pi-roam/v1';
 import {useAction,useHeld} from '@earendil-works/pi-roam/v1/web';
 import {useSessionModels} from '@earendil-works/pi-roam/v1/web/providers';
-import {Threads,type ThreadInfo,type Meter} from './contract.ts';
-import type {en} from './strings.ts';
-import styles from './threads.module.css';
+import {Threads} from '../../contract.ts';
+import type {FooterProps} from '../../features-web.tsx';
+import type {Meter} from './contract.ts';
+import {en,ptBR} from './strings.ts';
+import styles from './meter.module.css';
 
 const none=[] as const;
-type Props=Pick<ThreadInfo,'conversation'|'at'> & {session:SessionId;t:typeof en;tail:number;busy:boolean};
-export function ThreadMeter({session,conversation,at,t,tail,busy}:Props){
+export function ThreadMeter({session,conversation,at,locale,tail,busy}:FooterProps){
+  const t=locale==='pt-BR'?ptBR:en;
   const held=useHeld(Threads,{session},none);
   const read=held.kind==='ready'?held.held.can.read:undefined;
   const {overlap}=useAction(read);
@@ -29,7 +30,7 @@ export function ThreadMeter({session,conversation,at,t,tail,busy}:Props){
   },[read,conversation,tail,busy,expanded,overlap]);
   if(!read)return null;
   const size=data&&models.kind==='ready'?models.rows.find(row=>row.provider===data.provider)?.models.find(m=>m.model===data.model)?.contextWindow:undefined;
-  const fmt=(n:number)=>n.toLocaleString(t.localeCode);
+  const fmt=(n:number)=>n.toLocaleString(locale);
   const ratio=size&&data?data.used/size:undefined;
   const summary=!data?(data===null?'—':'…'):ratio===undefined?fmt(data.used)+' tokens':
     (ratio>0&&ratio<0.01?'<1':Math.floor(ratio*100))+'%';

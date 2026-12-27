@@ -1,4 +1,4 @@
-import {useComposerAction} from './features-web.tsx';
+import {useComposerAction,ThreadFooter} from './features-web.tsx';
 import {Button,IconButton,Input,EmptyState} from '@earendil-works/elanor-react';
 import {defineFacet,uuidv7,Translations,type SessionId} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
@@ -16,7 +16,6 @@ import {useThreads} from './catalog.tsx';
 import {en,ptBR} from './strings.ts';
 import {CodingRailSections} from '@earendil-works/pi-roam/v1/web/coding';
 import {originText} from './origin-text.ts';
-import {ThreadMeter} from './thread-meter.tsx';
 import {Origin} from './origin.tsx';
 import {PersonalSettings,PiSettingsRow} from './settings.tsx';
 import {Inline,Rail,useSelection,useActiveThread} from './inline.tsx';
@@ -329,7 +328,7 @@ function Conversation({session,conversation,at,t,main,person,item,refresh,markRe
         }
         return result;
       }}/></TranscriptDock>}
-    <ThreadMeter session={session} conversation={conversation} t={t} at={at} busy={busy} tail={view?.entries?.at(-1)?.id??0}/>
+    <ThreadFooter session={session} conversation={conversation} locale={t.localeCode} at={at} busy={busy} tail={view?.entries?.at(-1)?.id??0}/>
   </div></AttachDrop>;
 }
 
