@@ -5,7 +5,7 @@ import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Threads,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
 import {observe,sessions,messages,type Slot} from './anchors.ts';
-import {useLanguage} from './preferences.ts';
+import {displayTitle,useShowEmojis,useLanguage} from './preferences.ts';
 import styles from './inline.module.css';
 
 type Address=Pick<ThreadInfo,'conversation'|'at'>;
@@ -109,6 +109,7 @@ function Tree({session,parent}:{session:SessionId;parent:HTMLElement}){
   const expanded=fold??!!current;
   const catalog=useThreads(session,!!current||expanded);
   const [t]=useLanguage(person??'');
+  const emojis=useShowEmojis(person??'');
   // Keep only a presence hint across reloads. Fetch titles on expansion, not
   // by starting a worker for every inactive session in the rail.
   const hint='pithreads.core.populated:'+JSON.stringify([person,session]);
@@ -134,14 +135,14 @@ function Tree({session,parent}:{session:SessionId;parent:HTMLElement}){
     {expanded&&catalog.loading&&<small role="status"><WorkingMark working/> {t.loading}</small>}
     {expanded&&catalog.error&&<button type="button" onClick={catalog.refresh}>{t.refresh}</button>}
     {expanded&&catalog.items.map(item=><button type="button" key={item.conversation}
-      title={item.title} aria-current={selected===item.conversation?'page':undefined} onClick={()=>{
+      title={displayTitle(item,emojis)} aria-current={selected===item.conversation?'page':undefined} onClick={()=>{
       if(current)return current.open(item);
       const link=parent.querySelector<HTMLAnchorElement>('a[data-coding-row]');
       if(link?.dataset.codingRow!==session||parent.dataset.codingItem!==session)return;
       intent={session,person,address:{at:item.at,conversation:item.conversation},until:Date.now()+5000};
       link.click();
     }}>
-      <span className={styles.name}>{item.title}</span>
+      <span className={styles.name}>{displayTitle(item,emojis)}</span>
       {item.busy&&<Working label={t.busy}/>}
       {catalog.unread(item)&&dot}
     </button>)}

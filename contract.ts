@@ -8,7 +8,7 @@ export const Source=obj({at:entry,assistant:bool(),text:str({max:240})});
 export type Source=Static<typeof Source>;
 export const ThreadInfo=obj({
   conversation:ConversationKey,parent:ConversationKey,at:int<EntryId|0>({min:0}), // 0 = no source message
-  title:str({max:120}),unnamed:bool(),titleFailed:bool(),count:int({min:1}),busy:bool(),answeredAt:int({min:0}),last:entry,
+  emoji:str({max:32}),title:str({max:120}),unnamed:bool(),titleFailed:bool(),count:int({min:1}),busy:bool(),answeredAt:int({min:0}),last:entry,
 });
 export type ThreadInfo=Static<typeof ThreadInfo>;
 
@@ -17,7 +17,7 @@ export const Meter=obj({used:count,source:count,system:count,chat:count,tools:co
 export type Meter=Static<typeof Meter>;
 
 export const Threads=threads.remote('threads',{
-  version:9, params:{session:SessionId},hostAddress:({session})=>Session({session}),
+  version:10, params:{session:SessionId},hostAddress:({session})=>Session({session}),
   admission:obj({}),state:{},
   methods:{
     meter:method(obj({conversation:ConversationKey}),Meter),

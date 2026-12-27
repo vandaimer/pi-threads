@@ -131,6 +131,7 @@ Open your account and select **Your preferences → Pi Threads**. Owners can als
 
 - **Language:** English by default. Choose **Português (BR)** for Brazilian Portuguese. This changes the plugin interface, not Pi Roam or your messages.
 - **Automatic AI titles:** The first follow-up supplies a provisional name. When enabled, the session model gets up to 240 characters each from the source and first follow-up to suggest a title in the follow-up's language. Independent threads use only the first message. No tools or chat messages are added.
+- **Show AI-generated emojis:** On by default. New AI titles can include a topic emoji from the same request. Hide or restore these emojis without changing titles or model usage. Renaming clears the generated emoji. Existing plain titles stay unchanged.
 - **Manual titles:** If automatic naming is off or failed, choose **••• → Generate AI title** and confirm the extra request. Failures are not retried automatically. Use **Rename** to override a title. Manual names are never replaced automatically.
 
 ### Model selection

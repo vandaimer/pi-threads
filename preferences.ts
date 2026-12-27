@@ -42,3 +42,14 @@ export function useLanguage(person:string){
   const t=useSyncExternalStore(subscribe,()=>read(key)==='pt-BR'?ptBR:en);
   return [t,(value:string)=>write(key,value)] as const;
 }
+
+const emojiKey=(person:string)=>'pithreads.core.showEmojis:'+person;
+export function useShowEmojis(person:string){
+  return useSyncExternalStore(subscribe,()=>read(emojiKey(person))!=='off');
+}
+export function setShowEmojis(person:string,on:boolean){
+  write(emojiKey(person),on?'on':'off');
+}
+export function displayTitle(item:{emoji:string;title:string},show:boolean){
+  return show&&item.emoji?`${item.emoji} ${item.title}`:item.title;
+}
