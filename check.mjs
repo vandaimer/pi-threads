@@ -11,3 +11,15 @@ assert.deepEqual(Object.keys(en).sort(),Object.keys(ptBR).sort());
 for(const labels of [en,ptBR])for(const value of Object.values(labels))assert.ok(value.trim());
 assert.ok(readFileSync('plugin.ts','utf8').includes(JSON.stringify(manifest.name)));
 console.log('OK: metadata and translations');
+
+const {receipt}=await import('./features/send-to-thread/receipt.ts');
+const tab=new Map();
+const storage={getItem:k=>tab.get(k),setItem:(k,v)=>tab.set(k,v),removeItem:k=>tab.delete(k)};
+const reserve=(text,person='fixture')=>receipt([person,'session','main'],text,storage,()=>crypto.randomUUID());
+const first=await reserve('A1');
+assert.equal((await reserve('A1')).id,first.id);
+assert.notEqual((await reserve('A1','other')).id,first.id);
+assert.notEqual((await reserve('A2')).id,first.id);
+first.done();
+assert.notEqual((await reserve('A1')).id,first.id);
+console.log('OK: pending request reuse and isolation');

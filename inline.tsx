@@ -1,7 +1,7 @@
 import {checkValue,SessionId} from '@earendil-works/pi-roam/v1';
 import {ChevronRightIcon,KeyboardArrowDownIcon,SubdirectoryArrowRightIcon,createPortal,useAction,useHeld,useMe} from '@earendil-works/pi-roam/v1/web';
 import {WorkingMark,useSessionSide,type SessionPartProps} from '@earendil-works/pi-roam/v1/web/transcript';
-import {type ReactNode,useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Threads,type ThreadInfo} from './contract.ts';
 import {useThreads} from './catalog.tsx';
 import {observe,sessions,messages,type Slot} from './anchors.ts';
@@ -40,7 +40,7 @@ export function useSelection(session:SessionId,person:string){
   const key=selectionKey(session,area,person);
   return useSyncExternalStore(subscribe,()=>selections.get(key));
 }
-export function Inline({session,conversation,show,quick}:{show:()=>void;quick?:(label:string,start:()=>void,pending:boolean,error?:string)=>ReactNode}&SessionPartProps){
+export function Inline({session,conversation,show}:{show:()=>void}&SessionPartProps){
   const host=useRef<HTMLSpanElement>(null);
   const [slots,setSlots]=useState<Slot[]>([]);
   const me=useMe(),person=me?.kind==='person'?me.person:undefined;
@@ -68,19 +68,11 @@ export function Inline({session,conversation,show,quick}:{show:()=>void;quick?:(
   },[session,conversation,area,person]);
   const [t]=useLanguage(person??'');
   const byEntry=new Map(catalog.items.filter(row=>row.parent===conversation).map(row=>[row.at,row] as const));
-  async function start(){
-    const frame=host.current?.closest<HTMLElement>('[data-coding-session]');
-    const target=frame&&mounted.get(frame);
-    if(!frame||!target||!send)return;
-    const result=await action.run(ctx=>send.independent({parent:conversation},ctx));
-    if(result.kind==='done'&&mounted.get(frame)===target)target.open({at:0,conversation:result.value});
-  }
   return <><span hidden ref={host}/>
-    {send&&hold.kind==='ready'&&hold.held.can.read&&quick?.(t.newThread,start,action.pending,action.error)}
     {slots.map(({node,parent,key,kind},i)=>{
     const at=Number(key) as Exclude<Address['at'],0>;
     const row=byEntry.get(at);
-    if(!row&&!send)return null;
+    if(!row&&(!send||parent.querySelector('[data-thread-task]')))return null;
     return createPortal(<button type="button" className={styles.inline} data-origin={kind} data-populated={!!row}
       disabled={action.pending} title={row?.title??action.error} onClick={async ()=>{
         const frame=host.current?.closest<HTMLElement>('[data-coding-session]');

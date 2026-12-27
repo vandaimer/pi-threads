@@ -48,7 +48,8 @@ export const contextExtension=defineExtension({
     const available=agent.tools.some(tool=>tool.name===CODEMODE_TOOL_NAME)&&
       agent.callable.some(tool=>tool.name==='pi__context__tools__read');
     if(mark.snapshot===0)return 'This is an independent side thread. The main conversation was empty at creation.';
-    const intro=mark.snapshot!==undefined?
+    const intro=mark.direct?
+      'This is a side thread for a task posted at #'+mark.at+'. The first user input is the task. ':mark.snapshot!==undefined?
       'This is an independent side thread with no source message. Focus on the current request. ':
       'This is a side thread. Its origin is message #'+mark.at+
       ' of the main conversation. The origin is context, not a new task. Focus on the follow-up. ';
