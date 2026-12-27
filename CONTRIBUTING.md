@@ -31,7 +31,7 @@ Keep feature-specific code, translations (`strings.ts` exporting `en` and `ptBR`
 
 The existing commands discover `tests/*.test.mjs` (portable node:test), `tests/*.integration.mjs` and `tests/*.e2e.mjs` inside each feature. Integration and standalone E2E modules default-export an async scenario receiving the shared fixture; an E2E scenario can return a post-reinstall check. Run one unit file with `node --test features/send-to-thread/tests/receipt.test.mjs`.
 
-To verify removal, make a disposable source copy, delete `features/send-to-thread/`, remove its imports and contributions in the three composition files and restore the core-only contract version (v8 for the current schema). Run all four commands in that copy. To exercise historical data, run this from the full checkout with trusted local source directories:
+To verify removal, make a disposable source copy, delete `features/send-to-thread/`, remove its imports and contributions in the three composition files and set the matching contract version (v8 only if dispatch is the sole removed method; choose a fresh version for each different schema). Run all four commands in that copy. To exercise historical data, run this from the full checkout with trusted local source directories:
 
 ```sh
 THREADS_INITIAL_SOURCE=/path/to/original-main \
@@ -40,12 +40,6 @@ THREADS_EXPECT_CORE_ONLY=1 npm run test:e2e
 ```
 
 This creates tasks with the original plugin, then installs the reduced plugin over the same temporary history. It verifies the ordinary button with a draft and reopens the second task without its siblings.
-
-## Before releasing
-
-Install the Git source on a disposable Pi using the Plugins page. Check the main composer and side menu, both languages, branching from human and agent messages, rename, read state, permissions, concurrent replies, source navigation and reopening after restart.
-
-Verify install → use → disable → enable → remove → reinstall on an unmodified host. Check that the original UI and behavior return without manual cleanup, no plugin work continues after teardown, and controls appear only once after reinstall.
 
 ### Context Meter
 
@@ -62,3 +56,13 @@ Delete `features/model-sync/` and its `modelSync` and `syncBeforeSubmit` import 
 ### Source Preview
 
 Remove `features/source-preview/` plus `sourcePreview` and `SourcePreview` imports and contributions in the three composition files. Leave the slots and use a distinct wire version. Without the preview the native origin remains visible. Navigation and context isolation are still core responsibilities.
+
+### Unread Indicator
+
+Remove `features/unread-indicator/` and the `unreadIndicator` import and contribution in `features-web.tsx`. Keep the status slot. This does not change the wire schema or erase stored marks. The browser probe discovers `tests/*.browser.mjs` in feature folders.
+
+## Before releasing
+
+Install the Git source on a disposable Pi using the Plugins page. Check the main composer and side menu, both languages, branching from human and agent messages, rename, read state, permissions, concurrent replies, source navigation and reopening after restart.
+
+Verify install → use → disable → enable → remove → reinstall on an unmodified host. Check that the original UI and behavior return without manual cleanup, no plugin work continues after teardown, and controls appear only once after reinstall.

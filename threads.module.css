@@ -65,7 +65,6 @@
   overflow-wrap:anywhere;
 }
 .row small { font:var(--semantic-typography-ui-secondary); color:var(--semantic-color-text-secondary); }
-.row strong { color:var(--semantic-color-text-link); }
 .preview {
   display:-webkit-box;
   -webkit-line-clamp:3;

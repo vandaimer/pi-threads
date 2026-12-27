@@ -1,15 +1,17 @@
-import {SourcePreview} from './features/source-preview/web.tsx';
-import type {ReactElement,ReactNode,ComponentType,RefObject} from 'react';
-import type {Hold} from '@earendil-works/pi-roam/v1/web';
+import type {Context} from '@earendil-works/pi-roam/v1';
 import type {ConversationKey} from '@earendil-works/pi-roam/v1/harness';
+import type {Hold} from '@earendil-works/pi-roam/v1/web';
+import type {ReactElement,ReactNode,ComponentType,RefObject} from 'react';
+import type {SessionId} from '@earendil-works/pi-roam/v1';
 import type {SessionPartProps} from '@earendil-works/pi-roam/v1/web/transcript';
 import type {ThreadInfo,Threads} from './contract.ts';
 import type {useThreads} from './catalog.tsx';
-import {useSendToThread} from './features/send-to-thread/web.tsx';
+import {SourcePreview} from './features/source-preview/web.tsx';
+import {ThreadMeter} from './features/context-meter/web.tsx';
 import {TitleSettings,useAutomaticTitle,useTitleExtras} from './features/automatic-titles/web.tsx';
-
-import type {Context} from '@earendil-works/pi-roam/v1';
 import {syncBeforeSubmit} from './features/model-sync/web.ts';
+import {unreadIndicator} from './features/unread-indicator/web.tsx';
+import {useSendToThread} from './features/send-to-thread/web.tsx';
 
 export type BeforeSubmit=(configure:NonNullable<Configure>,
   target:{parent:ConversationKey;conversation:ConversationKey},ctx:Context)=>Promise<boolean>;
@@ -17,9 +19,6 @@ const submission:{beforeSubmit?:BeforeSubmit}={
   beforeSubmit:syncBeforeSubmit,
 };
 export const beforeSubmit=submission.beforeSubmit;
-
-import type {SessionId} from '@earendil-works/pi-roam/v1';
-import {ThreadMeter} from './features/context-meter/web.tsx';
 
 export type FooterProps=Pick<ThreadInfo,'conversation'|'at'> & {session:SessionId;locale:string;tail:number;busy:boolean};
 const footer:{component?:(props:FooterProps)=>ReactElement|null}={
@@ -64,3 +63,15 @@ const transcript:{preview?:ComponentType<TranscriptProps>}={
   preview:SourcePreview,
 };
 export const TranscriptPreview=transcript.preview;
+
+export type ThreadStatus={
+  label:(row:ThreadInfo,locale:string,list?:boolean)=>ReactElement|null;
+  badge:(rows:readonly ThreadInfo[],locale:string)=>ReactElement|null;
+  menu:(row:ThreadInfo,locale:string)=>ReactElement|null;
+  shown:(row:ThreadInfo,at:number)=>void;
+};
+export type ThreadStatusStore={poll:(rows:readonly ThreadInfo[])=>boolean;snapshot:()=>ThreadStatus};
+const statusFeatures:{create?:(key:string,notify:()=>void)=>ThreadStatusStore}={
+  create:unreadIndicator,
+};
+export const createThreadStatus=statusFeatures.create;
