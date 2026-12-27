@@ -1,16 +1,72 @@
 name: Source checks
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+
 jobs:
   source:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: npm run check
+      - name: Unit tests, architecture and runtime cycles
+        run: npm run check
+      - name: Portable removal matrix
+        run: npm run test:reversibility -- --portable
+
+  compatibility:
+    # Branch pushes get fast checks; run the host suites on PRs, main and manual runs.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    name: Pi Roam ${{ matrix.roam }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        roam: ['1.11.0', '1.12.0']
+    env:
+      PI_ROAM_ROOT: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: plugin/.node-version
+          package-manager-cache: false
+      - name: Install locked host and test tools outside the plugin
+        run: |
+          cp plugin/.github/ci/${{ matrix.roam }}/package*.json .
+          npm ci --ignore-scripts --no-audit --no-fund
+          # Expose the published packages in the layout used by the local harness.
+          mkdir apps packages
+          ln -s ../node_modules/@earendil-works/pi-roam apps/roam
+          ln -s ../node_modules/@earendil-works/pi-durable packages/durable
+          ln -s ../node_modules/@earendil-works/chord packages/chord
+          node -e "require('node:assert/strict').equal(require('./apps/roam/package.json').version, '${{ matrix.roam }}')"
+      - name: TypeScript (strict)
+        run: node_modules/.bin/tsc --project plugin/tsconfig.json --strict --noEmit --noUnusedLocals --noUnusedParameters
+      - name: SQLite integration and plugin loading
+        working-directory: plugin
+        run: node integration.mjs
+      - name: Install Playwright Chromium
+        run: node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - name: Browser controls
+        working-directory: plugin
+        run: npm run test:browser
+      - name: End-to-end install, use and reinstall
+        working-directory: plugin
+        run: npm run test:e2e
+      - name: All removal configurations and full-to-core history
+        working-directory: plugin
+        run: npm run test:reversibility

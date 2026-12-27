@@ -60,3 +60,50 @@ test('feature code cannot re-export or lazy-load another feature',t=>{
 features/a/web.tsx -> features/b/types.ts
 features/a/web.tsx -> features/b/web.tsx`});
 });
+
+test('type-only imports and re-exports do not close runtime cycles',t=>{
+  checkArchitecture(fixture(t,{
+    'a.ts':`import './b.tsx';`,
+    'b.tsx':`import type {A} from './a.ts';
+      import {type B, /* note */ type C as D,} from './a.ts';
+      export type * from './a.ts';
+      export {type E} from './a.ts';`,
+  }));
+});
+
+test('mixed bindings, re-exports and lazy imports close runtime cycles',t=>{
+  const root=fixture(t,{
+    'a.ts':`import {type A, view} from './b.tsx';`,
+    'b.tsx':`export * from './c.ts';`,
+    'c.ts':`const load=()=>import('./nested/../a.ts');`,
+  });
+  assert.throws(()=>checkArchitecture(root),{message:'Runtime import cycle: a.ts -> b.tsx -> c.ts -> a.ts'});
+});
+
+const legacy={
+  'catalog.tsx':`import './features-web.tsx';`,
+  'features-web.tsx':`import './features/send-to-thread/web.tsx';`,
+  'features/send-to-thread/web.tsx':`import '../../catalog.tsx';`,
+};
+
+test('the temporary catalog cycle is allowed but not required',t=>{
+  checkArchitecture(fixture(t,legacy));
+  checkArchitecture(fixture(t,{'catalog.tsx':legacy['catalog.tsx'],'features-web.tsx':''}));
+});
+
+test('a second cycle sharing all three legacy nodes is forbidden',t=>{
+  const root=fixture(t,{
+    ...legacy,
+    'catalog.tsx':legacy['catalog.tsx']+`import './extra.ts';`,
+    'extra.ts':`import './features-web.tsx';`,
+  });
+  assert.throws(()=>checkArchitecture(root),/catalog\.tsx -> extra\.ts -> features-web\.tsx -> features\/send-to-thread\/web\.tsx -> catalog\.tsx/);
+});
+
+test('a shorter cycle through the same bridge is forbidden',t=>{
+  const root=fixture(t,{
+    ...legacy,
+    'features-web.tsx':legacy['features-web.tsx']+`export * from './catalog.tsx';`,
+  });
+  assert.throws(()=>checkArchitecture(root),/catalog\.tsx -> features-web\.tsx -> catalog\.tsx/);
+});

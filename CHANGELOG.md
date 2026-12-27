@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run strict types, integration, browser, E2E and removal tests against Pi Roam 1.11.0 and 1.12.0 in CI. Reject new runtime import cycles in portable checks.
+
 - Check feature boundaries and automate full, single-feature removal, core-only and history compatibility tests.
 
 - Show unread indicators only for final assistant answers. Sending a follow-up or stopping a turn without an answer leaves the previous read state intact.

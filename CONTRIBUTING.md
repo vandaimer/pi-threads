@@ -6,7 +6,7 @@ Use a topic branch and describe the behavior change and checks you ran. Never in
 - Follow the plugin lifecycle rules below.
 - Keep the package and manifest versions aligned and update the changelog.
 - Run `npm run check` for portable checks. CI runs these checks without a Pi.
-- For integration tests, set `PI_ROAM_ROOT` to an unmodified Pi Roam 1.11.0 distribution containing `apps/roam`, `packages` and `node_modules`. Run `npm test` with the supported Node runtime. It stages a folder source, evaluates both facets, and uses temporary SQLite databases and a simulated provider. It does not start a server.
+- For integration tests, set `PI_ROAM_ROOT` to an unmodified Pi Roam 1.11.0 or 1.12.0 distribution containing `apps/roam`, `packages` and `node_modules`. Run `npm test` with the supported Node runtime. It stages a folder source, evaluates both facets, and uses temporary SQLite databases and a simulated provider. It does not start a server.
 - Pi Roam is a peer supplied by the host. The integration suite uses the distribution directly rather than asking npm to resolve a second host installation.
 
 ## Browser tests
@@ -15,6 +15,14 @@ With the same distribution, provide Playwright and Chromium (optionally specify 
 
 - `npm run test:browser` exercises the plugin's React controls on synthetic host DOM, including repeated messages, streaming and teardown.
 - `npm run test:e2e` starts a temporary Pi and a loopback-only fake provider. It installs the plugin from a disposable folder and drives Chromium through branching, provider context isolation, a native history read, model selection, language, renaming, session navigation and removal/reinstallation. Run on a test machine without inherited device policies. The temporary server still runs as the current OS user.
+
+## Continuous integration
+
+Every push runs `npm run check` and the portable removal matrix. Pull requests, pushes to `main` and manual runs also execute two independent compatibility jobs on Ubuntu, one per supported Pi Roam version. Each reports strict TypeScript, SQLite integration, browser, E2E and the full removal/history matrix as separate steps. A failed step fails its job. A skipped step is **not** a pass. Review both host jobs before merging; a green branch push alone is insufficient.
+
+The compatibility jobs use the Node version from `.node-version`, published host packages and Playwright's matching Chromium headless shell. The two lockfiles in `.github/ci/` are generated fixtures, not runtime dependencies. The workspace holds the host dependencies **above** the plugin checkout. Directory links expose the same `apps/roam` and `packages/*` paths as a local distribution without patching installed files. See `.github/workflows/check.yml` for the exact commands to run in a clean workspace with a `plugin/` checkout.
+
+When updating the host matrix, regenerate each lockfile alongside its manifest with `npm install --package-lock-only --ignore-scripts`. Verify the host version and rerun the source preview E2E scenario. The 1.11.0 fixture pins `marked-cjk-friendly` to 0.1.3 within its allowed range: 0.1.4 leaves literal `**bold**` in the preview with that host's Markdown parser. The 1.12.0 parser pins 0.1.3 itself. This fixes the test environment, not arbitrary external Pi installations.
 
 ## Architecture: self-contained and reversible
 
@@ -52,7 +60,7 @@ The full command needs the same Pi Roam distribution, Playwright and Chromium as
 
 Each feature directory generates one omission case. The runner physically deletes the omitted folders in a temporary copy, strips their bindings from the three registries and assigns test-only versions when the wire schema changes. Keep each feature import on one line (namespace or unaliased named bindings) and each contribution on its own line. If you change the registry syntax, update the runner too. A missing registration or unrecognized contribution should fail, not silently test the original plugin.
 
-The portable boundary check scans literal relative ESM imports, including type imports, re-exports and literal dynamic imports in production TS/TSX. Only the three root composition files may directly import optional modules from outside their own feature. This is a dependency convention check, not a TypeScript compiler or a runtime loader: computed paths, aliases and indirect cycles are outside its scope.
+The portable boundary check scans literal relative ESM imports, including type imports, re-exports and literal dynamic imports in production TS/TSX. Only the three root composition files may directly import optional modules from outside their own feature. This is a dependency convention check, not a TypeScript compiler or a runtime loader: computed paths and aliases are outside its scope. The same check rejects new cycles between production files, excluding type-only edges. The existing `catalog.tsx → features-web.tsx → features/send-to-thread/web.tsx → catalog.tsx` cycle is temporarily allowed. Remove that exception when separating the registry from the catalog; do not extend it.
 
 ### Manual investigation
 
