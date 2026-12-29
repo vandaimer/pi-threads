@@ -22,6 +22,8 @@ import { defineDoc, InboxDoc, LiveDoc } from "@earendil-works/pi-roam/v1/worker"
 import type { OpenHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import type { ThreadInfo } from "./contract.ts";
 
+const FALLBACK_TITLE_LIMIT = 72;
+
 // Never adopt other forks, even at the same entry.
 export const ThreadOrigin = defineDoc<{
   thread: number;
@@ -164,7 +166,7 @@ export async function listThreads(open: OpenHarness, main: ConversationKey, ctx:
           answeredAt,
           unnamed,
           titleFailed: unnamed && !!task,
-          title: title || clip(first ?? "", 72).trimEnd() || `Thread #${at}`,
+          title: title || clip(first ?? "", FALLBACK_TITLE_LIMIT).trimEnd() || `Thread #${at}`,
         });
       }
       cursor = page.next;
@@ -201,6 +203,7 @@ export async function renameThread(
   title: string,
   ctx: Context,
 ) {
+  // Reject oversized manual titles instead of silently clipping them like generated titles.
   const text = clean(title);
   if (!text || text.length > TITLE_LIMIT) throw invalid("args", t.length);
   await open.durable.commit(async (tx) => {

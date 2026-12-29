@@ -1,4 +1,4 @@
-import { PREVIEW_LIMIT } from "./limits.ts";
+import { PREVIEW_LIMIT, PREVIEW_MIN_LENGTH, PREVIEW_MIN_LINES } from "./limits.ts";
 import { clip } from "../../text.ts";
 import type { Resolve } from "../../worker.ts";
 import { rawMessage, requireThread, ThreadOrigin } from "../../index-worker.ts";
@@ -23,7 +23,8 @@ export async function excerpt(open: OpenHarness, main: ConversationKey, key: Con
     const page = await tx.scanEntries({ conversationId: conversationId(main), minEntryId: at, maxEntryId: at }, 1);
     const entry = page.items[0];
     const text = entry && rawMessage(entry)?.trim();
-    if (!text || (text.length < 180 && text.split("\n").length <= 4)) return "";
-    return clip(text, PREVIEW_LIMIT);
+    if (!text) return "";
+    const needsPreview = text.length >= PREVIEW_MIN_LENGTH || text.split("\n").length >= PREVIEW_MIN_LINES;
+    return needsPreview ? clip(text, PREVIEW_LIMIT) : "";
   }, ctx);
 }
