@@ -1,6 +1,6 @@
 import type {ConversationId,Cursor,EntryId,EntryRecord,Tx} from '@earendil-works/pi-durable';
-import {INPUT_ENTRY,inputChat} from '@earendil-works/pi-roam/v1/harness';
-import {CODEMODE_TOOL_NAME,defineExtension,InboxDoc,LiveDoc,section} from '@earendil-works/pi-roam/v1/worker';
+import {INPUT_ENTRY,conversationId,inputAuthor,inputChat} from '@earendil-works/pi-roam/v1/harness';
+import {CODEMODE_TOOL_NAME,defineExtension,hook,ToolTask,InboxDoc,LiveDoc,section} from '@earendil-works/pi-roam/v1/worker';
 import {ThreadOrigin} from './index-worker.ts';
 
 // Keep the original entry for rendering and history tools. Only its contribution
@@ -58,22 +58,59 @@ export async function prepareThread(tx:Tx,id:ConversationId,at:EntryId){
   return first;
 }
 
+// Only a waiting spawn returns its result to the invoking tool rather than
+// notifying the session main. Never reuse a session-wide agent by name.
+export const delegationGuard=hook(ToolTask,{
+  async beforeTool(call,api,ctx){
+    const spawn=call.name==='pi__subagents__tools__spawn';
+    if(!spawn&&call.name!=='pi__subagents__tools__send')return;
+    const id=api.conversationId;
+    const origin=await api.snapshot(ThreadOrigin,id,ctx);
+    if(origin?.thread===id){
+      if(spawn)return {arguments:{...call.arguments,once:true}};
+      return {block:'Use a fresh one-shot subagent in this thread instead of messaging a session agent.'};
+    }
+    if(spawn)return;
+    // A fork can contain inherited inputs. Only the first local assignment
+    // identifies its creator, even after further messages or compaction.
+    let cursor:Cursor|undefined;
+    do{
+      const page=await api.entries({order:'ascending'},100,cursor,ctx);
+      for(const entry of page.items){
+        if(entry.conversationId!==id)continue;
+        const author=inputAuthor(entry);
+        if(!author)continue;
+        if(author.kind!=='conversation'||author.main||author.name!=='main')return;
+        const parent=conversationId(author.conversation);
+        if((await api.snapshot(ThreadOrigin,parent,ctx))?.thread===parent)
+          return {block:'Return your result as a final answer to the originating thread. Do not send messages.'};
+        return;
+      }
+      cursor=page.next;
+    }while(cursor);
+  }
+});
+
 // Reuse the host's permission-checked history reader. No new tool or
 // independent read access to a session is granted by this extension.
 export const contextExtension=defineExtension({
   name:'pithreads.core.context',
+  hooks:[delegationGuard],
   sections:[section('pi-thread',async({conversationId,read,agent},ctx)=>{
     const mark=await read.snapshot(ThreadOrigin,conversationId,ctx);
     if(!mark?.boundary||mark.thread!==conversationId)return;
     const available=agent.tools.some(tool=>tool.name===CODEMODE_TOOL_NAME)&&
       agent.callable.some(tool=>tool.name==='pi__context__tools__read');
-    if(mark.snapshot===0)return 'This is an independent side thread. The main conversation was empty at creation.';
+    const delegation='Keep delegated work in this thread. When using subagents, spawn fresh ones with once:true, '+
+      'await their results here, and tell them to return only a final answer, never send messages to main or other agents. '+
+      'Do not reuse agents from other conversations or forward progress or reports to the main chat. ';
+    if(mark.snapshot===0)return delegation+'This is an independent side thread. The main conversation was empty at creation.';
     const intro=mark.direct?
       'This is a side thread for a task posted at #'+mark.at+'. The first user input is the task. ':mark.snapshot!==undefined?
       'This is an independent side thread with no source message. Focus on the current request. ':
       'This is a side thread. Its origin is message #'+mark.at+
       ' of the main conversation. The origin is context, not a new task. Focus on the follow-up. ';
-    return intro+
+    return intro+delegation+
       'Earlier messages are not included by default. Later main-conversation messages are not part of this fork. '+
       (available?'If asked to consult earlier main messages, or if essential context is missing, use Code Mode with '+
         'tools.pi__context__tools__read({mode:"items",entries:['+(mark.snapshot??mark.at)+'],around:3}) or a small tail read. '+
