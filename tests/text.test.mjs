@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { clip, SOURCE_LIMIT, TITLE_LIMIT } from "../text.ts";
 
-test("core text limits preserve the wire contract", () => {
+test("core text limits stay at 120 and 240 UTF-16 units", () => {
   assert.equal(TITLE_LIMIT, 120);
   assert.equal(SOURCE_LIMIT, 240);
 });
