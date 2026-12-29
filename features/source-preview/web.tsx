@@ -1,3 +1,4 @@
+import { PREVIEW_LIMIT } from "./limits.ts";
 import { useEffect, useState } from "react";
 import { createPortal, useHeld, useAction } from "@earendil-works/pi-roam/v1/web";
 import type { TranscriptProps } from "../../features-web.tsx";
@@ -24,7 +25,7 @@ export function SourcePreview({ pane, session, conversation, at, locale }: Trans
     if (!read) return;
     let active = true;
     void overlap((ctx) => read.excerpt({ conversation }, ctx)).then((result) => {
-      if (active && result.kind === "done") setText(originText(result.value, 600));
+      if (active && result.kind === "done") setText(originText(result.value, PREVIEW_LIMIT));
     });
     return () => {
       active = false;

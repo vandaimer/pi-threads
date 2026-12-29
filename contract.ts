@@ -1,3 +1,4 @@
+import { SOURCE_LIMIT, TITLE_LIMIT } from "./text.ts";
 import * as features from "./features-contract.ts";
 import { SessionId, Session, obj, int, method, str, bool, arr, type Static } from "@earendil-works/pi-roam/v1";
 import type { EntryId } from "@earendil-works/pi-durable";
@@ -5,13 +6,13 @@ import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { threadsPlugin as threads } from "./plugin.ts";
 
 const entry = int<EntryId>({ min: 1 });
-export const Source = obj({ at: entry, assistant: bool(), text: str({ max: 240 }) });
+export const Source = obj({ at: entry, assistant: bool(), text: str({ max: SOURCE_LIMIT }) });
 export type Source = Static<typeof Source>;
 export const ThreadInfo = obj({
   conversation: ConversationKey,
   parent: ConversationKey,
   at: int<EntryId | 0>({ min: 0 }), // 0 = no source message
-  title: str({ max: 120 }),
+  title: str({ max: TITLE_LIMIT }),
   unnamed: bool(),
   titleFailed: bool(),
   count: int({ min: 1 }),
@@ -34,7 +35,7 @@ export const Threads = threads.remote("threads", {
     independent: method(obj({ parent: ConversationKey }), ConversationKey),
     branch: method(obj({ parent: ConversationKey, at: entry }), ConversationKey),
     prepare: method(obj({ conversation: ConversationKey }), bool()),
-    rename: method(obj({ conversation: ConversationKey, title: str({ min: 1, max: 120 }) })),
+    rename: method(obj({ conversation: ConversationKey, title: str({ min: 1, max: TITLE_LIMIT }) })),
     sources: method(obj({ before: int({ min: 0 }) }), obj({ items: arr(Source), next: int({ min: 0 }) })),
   },
   ticks: {

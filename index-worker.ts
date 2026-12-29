@@ -1,3 +1,4 @@
+import { clip, SOURCE_LIMIT, TITLE_LIMIT } from "./text.ts";
 import { t } from "./strings.ts";
 import type {
   ConversationId,
@@ -71,9 +72,6 @@ export async function requireThread(tx: Tx, main: ConversationKey, key: Conversa
 function clean(text: string) {
   return text.replace(/\s+/gu, " ").trim();
 }
-export function clip(text: string, limit: number) {
-  return text.slice(0, limit).replace(/[\uD800-\uDBFF]$/u, "");
-}
 
 // undefined = not a message. An attachment-only input still counts. Match the
 // sessions reporter's final-answer test, but never include thinking in previews.
@@ -92,7 +90,7 @@ export function rawMessage(entry: EntryRecord): string | undefined {
 
 export function message(entry: EntryRecord) {
   const text = rawMessage(entry);
-  return text === undefined ? undefined : clip(clean(text), 240);
+  return text === undefined ? undefined : clip(clean(text), SOURCE_LIMIT);
 }
 
 // Entries are append-only. Cache the scanned tail separately from the last
@@ -190,7 +188,7 @@ export async function sources(open: OpenHarness, main: ConversationKey, before: 
       const text = rawMessage(entry);
       return text === undefined
         ? []
-        : [{ at: entry.id, assistant: entry.kind === "pi.assistant", text: clip(text.trim(), 240) }];
+        : [{ at: entry.id, assistant: entry.kind === "pi.assistant", text: clip(text.trim(), SOURCE_LIMIT) }];
     });
     return { items, next: page.next ? (page.items.at(-1)?.id ?? 0) : 0 };
   }, ctx);
@@ -204,7 +202,7 @@ export async function renameThread(
   ctx: Context,
 ) {
   const text = clean(title);
-  if (!text || text.length > 120) throw invalid("args", t.length);
+  if (!text || text.length > TITLE_LIMIT) throw invalid("args", t.length);
   await open.durable.commit(async (tx) => {
     const { id } = await requireThread(tx, main, conversation);
     const doc = await tx.doc(ThreadTitle, id);

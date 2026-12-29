@@ -21,4 +21,5 @@ console.log("OK: metadata and translations");
 checkArchitecture();
 console.log("OK: feature boundaries and runtime import cycles");
 await import("./tests/architecture.test.mjs");
+await import("./tests/text.test.mjs");
 for await (const { path } of featureModules("tests/*.test.mjs")) console.log("Loaded:", path);

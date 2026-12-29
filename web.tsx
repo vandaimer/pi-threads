@@ -1,3 +1,4 @@
+import { TITLE_LIMIT } from "./text.ts";
 import {
   type ThreadStatus,
   TranscriptPreview,
@@ -417,7 +418,7 @@ function Title({
         aria-label={t.title}
         autoFocus
         value={draft}
-        maxLength={120}
+        maxLength={TITLE_LIMIT}
         disabled={saving}
         onValueChange={(value) => {
           setDraft(value);
