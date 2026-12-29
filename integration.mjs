@@ -53,10 +53,14 @@ try {
   const { inputDraft } = await import(root + "/dist/plugins/harness/contract.js");
   const { independentThread, threadFor } = await import(plugin + "/fork.ts");
   const { listThreads, renameThread, sources, ThreadOrigin } = await import(plugin + "/index-worker.ts");
-  const { Source, ThreadInfo } = await import(plugin + "/contract.ts");
+  const { currentMembers } = await import(base + "/packages/chord/dist/contracts/contract.js");
+  const { Source, ThreadInfo, Threads } = await import(plugin + "/contract.ts");
   const { t } = await import(plugin + "/strings.ts");
   assert.equal(ThreadInfo.properties.title.maxLength, 120);
   assert.equal(Source.properties.text.maxLength, 240);
+  const renameTitle = currentMembers(Threads).methods.get("rename").args.normal.properties.title;
+  assert.equal(renameTitle.minLength, 1);
+  assert.equal(renameTitle.maxLength, 120);
   const { featureExtensions } = await import(plugin + "/features-worker.ts");
   const registry = createRegistry();
   for (const extension of featureExtensions) registry.install(extension);

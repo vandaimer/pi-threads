@@ -13,10 +13,13 @@ export default async function ({ plugin, open, main, ctx, write, shortThread, un
 
   const full = "x".repeat(600);
   const fiveLines = "a\nb\nc\nd\ne";
+  const previews = [];
   for (const [input, expected] of [
     ["x".repeat(179), ""],
+    [" " + "x".repeat(179) + " ", ""],
     ["x".repeat(180), "x".repeat(180)],
     ["a\nb\nc\nd", ""],
+    ["a\nb\nc\nd\n", ""],
     [fiveLines, fiveLines],
     [full, full],
     [full + "y", full],
@@ -25,6 +28,8 @@ export default async function ({ plugin, open, main, ctx, write, shortThread, un
   ]) {
     const entry = await write(input);
     const id = await open.durable.commit((tx) => threadFor(tx, main.id, entry.id), ctx);
-    assert.equal(await excerpt(String(id)), expected);
+    previews.push([String(id), expected]);
   }
+  // Read after all writes so a lookup of the latest message cannot stand in for the saved origin.
+  for (const [conversation, expected] of previews) assert.equal(await excerpt(conversation), expected);
 }
