@@ -1,6 +1,6 @@
 import type {ConversationId,Cursor,EntryId,EntryRecord,Tx} from '@earendil-works/pi-durable';
-import {INPUT_ENTRY,conversationId,inputAuthor,inputChat} from '@earendil-works/pi-roam/v1/harness';
-import {CODEMODE_TOOL_NAME,defineExtension,hook,ToolTask,InboxDoc,LiveDoc,section} from '@earendil-works/pi-roam/v1/worker';
+import {INPUT_ENTRY,inputChat} from '@earendil-works/pi-roam/v1/harness';
+import {CODEMODE_TOOL_NAME,defineExtension,InboxDoc,LiveDoc,section} from '@earendil-works/pi-roam/v1/worker';
 import {ThreadOrigin} from './index-worker.ts';
 
 // Keep the original entry for rendering and history tools. Only its contribution
@@ -58,44 +58,10 @@ export async function prepareThread(tx:Tx,id:ConversationId,at:EntryId){
   return first;
 }
 
-// Only a waiting spawn returns its result to the invoking tool rather than
-// notifying the session main. Never reuse a session-wide agent by name.
-export const delegationGuard=hook(ToolTask,{
-  async beforeTool(call,api,ctx){
-    const spawn=call.name==='pi__subagents__tools__spawn';
-    if(!spawn&&call.name!=='pi__subagents__tools__send')return;
-    const id=api.conversationId;
-    const origin=await api.snapshot(ThreadOrigin,id,ctx);
-    if(origin?.thread===id){
-      if(spawn)return {arguments:{...call.arguments,once:true}};
-      return {block:'Use a fresh one-shot subagent in this thread instead of messaging a session agent.'};
-    }
-    if(spawn)return;
-    // A fork can contain inherited inputs. Only the first local assignment
-    // identifies its creator, even after further messages or compaction.
-    let cursor:Cursor|undefined;
-    do{
-      const page=await api.entries({order:'ascending'},100,cursor,ctx);
-      for(const entry of page.items){
-        if(entry.conversationId!==id)continue;
-        const author=inputAuthor(entry);
-        if(!author)continue;
-        if(author.kind!=='conversation'||author.main||author.name!=='main')return;
-        const parent=conversationId(author.conversation);
-        if((await api.snapshot(ThreadOrigin,parent,ctx))?.thread===parent)
-          return {block:'Return your result as a final answer to the originating thread. Do not send messages.'};
-        return;
-      }
-      cursor=page.next;
-    }while(cursor);
-  }
-});
-
 // Reuse the host's permission-checked history reader. No new tool or
 // independent read access to a session is granted by this extension.
 export const contextExtension=defineExtension({
   name:'pithreads.core.context',
-  hooks:[delegationGuard],
   sections:[section('pi-thread',async({conversationId,read,agent},ctx)=>{
     const mark=await read.snapshot(ThreadOrigin,conversationId,ctx);
     if(!mark?.boundary||mark.thread!==conversationId)return;
