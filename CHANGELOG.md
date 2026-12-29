@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Share title and source text limits across validation and display, and reuse surrogate-safe truncation for generated titles.
+
 - Standardize source and test formatting with pinned Prettier and check it in CI.
 
 - Separate panel navigation, thread list rendering and message selection. Exercise keyboard navigation and source refresh in wide and narrow layouts.

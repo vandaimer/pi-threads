@@ -1,3 +1,4 @@
+import { SOURCE_LIMIT } from "./text.ts";
 import { Button, EmptyState } from "@earendil-works/elanor-react";
 import { useAction, type Hold } from "@earendil-works/pi-roam/v1/web";
 import { WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -78,7 +79,7 @@ export function useSourcePicker(read: Read, picking: boolean) {
         if (active && result.kind === "done")
           setPage({
             ...result.value,
-            items: result.value.items.map((source) => ({ ...source, text: originText(source.text, 240) })),
+            items: result.value.items.map((source) => ({ ...source, text: originText(source.text, SOURCE_LIMIT) })),
           });
       });
     return () => {

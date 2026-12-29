@@ -53,6 +53,14 @@ try {
   const { inputDraft } = await import(root + "/dist/plugins/harness/contract.js");
   const { independentThread, threadFor } = await import(plugin + "/fork.ts");
   const { listThreads, renameThread, sources, ThreadOrigin } = await import(plugin + "/index-worker.ts");
+  const { currentMembers } = await import(base + "/packages/chord/dist/contracts/contract.js");
+  const { Source, ThreadInfo, Threads } = await import(plugin + "/contract.ts");
+  const { t } = await import(plugin + "/strings.ts");
+  assert.equal(ThreadInfo.properties.title.maxLength, 120);
+  assert.equal(Source.properties.text.maxLength, 240);
+  const renameTitle = currentMembers(Threads).methods.get("rename").args.normal.properties.title;
+  assert.equal(renameTitle.minLength, 1);
+  assert.equal(renameTitle.maxLength, 120);
   const { featureExtensions } = await import(plugin + "/features-worker.ts");
   const registry = createRegistry();
   for (const extension of featureExtensions) registry.install(extension);
@@ -168,8 +176,9 @@ try {
     const rename = (title) => renameThread(open, parent, key, title, ctx);
     assert.deepEqual(await list(), []);
     await assert.rejects(renameThread(open, parent, String(generic.id), "No", ctx));
-    await assert.rejects(rename("   "));
-    await assert.rejects(rename("x".repeat(121)));
+    for (const title of ["", "   ", "x".repeat(121), "x".repeat(119) + "🧵"]) {
+      await assert.rejects(rename(title), { code: "invalid", reason: "args", message: t.length });
+    }
     const busy = await thread.submit(draft("Hello\n world"), ctx);
     const last = await h.commit((tx) => tx.latestEntryId(id), ctx);
     assert.deepEqual(await list(), [
@@ -219,6 +228,10 @@ try {
     gate.resolve();
     const [stopped] = await list();
     assert.deepEqual(stopped, { ...pending, busy: false });
+    for (const title of ["x", "x".repeat(119), "x".repeat(120), "x".repeat(118) + "🧵"]) {
+      await rename(title);
+      assert.equal((await list())[0].title, title);
+    }
     await rename("  New\n title ");
     const second = await branch(await h.commit((tx) => tx.latestEntryId(main.id), ctx));
     const other = await h.conversation(second, ctx);
@@ -334,6 +347,18 @@ try {
     const saved = await reset.context(ctx);
     await db.commit((tx) => focus(tx, reset.id, chosen.id), ctx);
     assert.deepEqual(await reset.context(ctx), saved);
+    const fullSource = "x".repeat(240);
+    for (const [input, expected] of [
+      [fullSource, fullSource],
+      [fullSource + "y", fullSource],
+      ["x".repeat(238) + "🧵", "x".repeat(238) + "🧵"],
+      ["x".repeat(239) + "🧵", "x".repeat(239)],
+    ]) {
+      const entry = await write(input);
+      const [latest] = (await sources(open, parent, 0, ctx)).items;
+      assert.equal(latest.at, entry.id);
+      assert.equal(latest.text, expected);
+    }
     for await (const { module } of featureModules("tests/*.integration.mjs"))
       await module.default({
         plugin,

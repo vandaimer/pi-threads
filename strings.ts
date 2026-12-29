@@ -1,3 +1,5 @@
+import { TITLE_LIMIT } from "./text.ts";
+
 export const en = {
   localeCode: "en-US",
   openThreads: "Open threads",
@@ -20,7 +22,7 @@ export const en = {
   main: "Main conversation unavailable.",
   root: "Invalid thread origin for this conversation",
   missing: "Thread unavailable",
-  length: "Use a title between 1 and 120 characters",
+  length: `Use a title between 1 and ${TITLE_LIMIT} characters`,
   fromMessage: "From message",
   newThread: "New thread",
   pick: "Choose a message from the main conversation",
@@ -61,7 +63,7 @@ export const ptBR: typeof en = {
   main: "Conversa principal indisponível.",
   root: "Raiz inválida para essa conversa",
   missing: "Thread indisponível",
-  length: "Use um título de 1 a 120 caracteres",
+  length: `Use um título de 1 a ${TITLE_LIMIT} caracteres`,
   fromMessage: "A partir de mensagem",
   newThread: "Nova thread",
   pick: "Escolha uma mensagem da conversa principal",
