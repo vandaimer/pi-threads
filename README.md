@@ -111,6 +111,8 @@ Pi uses Pi Roam's history reader through Code Mode. If those tools are unavailab
 
 </details>
 
+**Subagent replies.** A thread waits for each new subagent to return its result instead of posting a background report to main. Even with `wait: false`, spawning returns the result, not a reusable handle. Start a fresh subagent for follow-ups. Threads and their subagents cannot use the subagent `send` tool. The session registry is still shared: main can explicitly look up an answer or reopen a named agent.
+
 **Threads share session permissions.** They are visible to other session participants. Tools can affect the same files as the main chat. A separate conversation is not a private sandbox.
 
 <details>

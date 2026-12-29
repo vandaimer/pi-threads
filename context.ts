@@ -67,13 +67,16 @@ export const contextExtension=defineExtension({
     if(!mark?.boundary||mark.thread!==conversationId)return;
     const available=agent.tools.some(tool=>tool.name===CODEMODE_TOOL_NAME)&&
       agent.callable.some(tool=>tool.name==='pi__context__tools__read');
-    if(mark.snapshot===0)return 'This is an independent side thread. The main conversation was empty at creation.';
+    const delegation='Keep delegated work in this thread. When using subagents, spawn fresh ones with once:true, '+
+      'await their results here, and tell them to return only a final answer, never send messages to main or other agents. '+
+      'Do not reuse agents from other conversations or forward progress or reports to the main chat. ';
+    if(mark.snapshot===0)return delegation+'This is an independent side thread. The main conversation was empty at creation.';
     const intro=mark.direct?
       'This is a side thread for a task posted at #'+mark.at+'. The first user input is the task. ':mark.snapshot!==undefined?
       'This is an independent side thread with no source message. Focus on the current request. ':
       'This is a side thread. Its origin is message #'+mark.at+
       ' of the main conversation. The origin is context, not a new task. Focus on the follow-up. ';
-    return intro+
+    return intro+delegation+
       'Earlier messages are not included by default. Later main-conversation messages are not part of this fork. '+
       (available?'If asked to consult earlier main messages, or if essential context is missing, use Code Mode with '+
         'tools.pi__context__tools__read({mode:"items",entries:['+(mark.snapshot??mark.at)+'],around:3}) or a small tail read. '+

@@ -5,6 +5,7 @@ import {conversationId,conversationKey,type ConversationKey,type InputAuthor} fr
 import {admitBySessionAccess} from '@earendil-works/pi-roam/v1/worker';
 import {HarnessPlugins,SessionHarness,SessionSettings,type OpenHarness} from '@earendil-works/pi-roam/v1/worker/harness';
 import {Threads} from './contract.ts';
+import {delegationExtension} from './delegation.ts';
 import {contextExtension,prepareThread} from './context.ts';
 import {independentThread,threadFor} from './fork.ts';
 import {listThreads,renameThread,sources,requireThread} from './index-worker.ts';
@@ -15,7 +16,7 @@ export type RequireActiveMain=(parent:ConversationKey,ctx:Context)=>Promise<{
 }>;
 
 export default defineFacet((host,facet)=>{
-  facet.contribute(HarnessPlugins,[...featureExtensions,contextExtension]);
+  facet.contribute(HarnessPlugins,[...featureExtensions,contextExtension,delegationExtension]);
   host.serve(Threads,(_params,principal,_admitted,self)=>{
     const harness=self.registry(SessionHarness), settings=self.registry(SessionSettings);
     async function resolve(ctx:Context){

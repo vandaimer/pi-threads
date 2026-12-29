@@ -39,7 +39,9 @@ try {
   const registry=createRegistry();
   for(const extension of featureExtensions)registry.install(extension);
   const {contextExtension,firstThreadInput,focus,prepareThread}=await import(plugin+'/context.ts');
+  const {delegationExtension}=await import(plugin+'/delegation.ts');
   registry.install(contextExtension);
+  registry.install(delegationExtension);
   function fixture(name){
     const requests=[];
     const gate=Promise.withResolvers();
@@ -91,6 +93,37 @@ try {
       for(let i=0;i<101;i++)await tx.appendEntry(id,{kind:'fixture.metadata',data:{i}});
     },ctx);
     assert.equal(await firstSend(),true); // Retry without submitting.
+    const beforeTool=delegationExtension.hooks[0].handlers.beforeTool;
+    const guard=(conversationId,action,args)=>beforeTool(
+      {name:'pi__subagents__tools__'+action,arguments:args},
+      {conversationId,snapshot:h.snapshot.bind(h),entries:(query,limit,cursor)=>
+        h.commit(tx=>tx.scanEntries({...query,conversationId},limit,cursor),ctx)},ctx);
+    const spawn={name:'worker',task:'review',once:false,wait:false};
+    for(const threadId of [id,blank]){
+      assert.deepEqual(await guard(threadId,'spawn',spawn),{arguments:{...spawn,once:true}});
+      assert.ok((await guard(threadId,'send',{to:'other'})).block);
+    }
+    assert.equal(await guard(main.id,'spawn',spawn),undefined);
+    assert.equal(await guard(generic.id,'spawn',spawn),undefined);
+    // A real fork inherits main's input, but only its first local assignment
+    // determines where it was spawned, even after another sender intervenes.
+    const assignment=parent=>inputDraft({kind:'conversation',name:'main',conversation:String(parent),
+      ...(parent===main.id?{main:true}:{})},'task',[]).entry;
+    const send=async(parent,to)=>{
+      const child=await h.commit(async tx=>{
+        const fork=await tx.forkConversation(main.id,at,{ownership:{kind:'ownerless'}});
+        for(let i=0;i<101;i++)await tx.appendEntry(fork.id,{kind:'fixture.metadata',data:{i}});
+        await tx.appendEntry(fork.id,assignment(parent));
+        await tx.appendEntry(fork.id,assignment(main.id));
+        return fork.id;
+      },ctx);
+      return guard(child,'send',{to,message:'progress'});
+    };
+    assert.ok((await send(id,'main')).block);
+    assert.ok((await send(blank,'sibling')).block);
+    assert.equal(await send(main.id,'main'),undefined);
+    assert.equal(await guard(main.id,'send',{to:'worker'}),undefined);
+    console.log('OK: thread-only one-shot delegation and outbound message guard');
     const seed=await thread.context(ctx);
     assert.equal(seed.head.head,at);
     assert.equal(seed.messages.length,1);

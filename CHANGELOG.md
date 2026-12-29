@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Keep side-thread delegation local with one-shot subagents and block direct subagent messages across conversations.
 
 - Separate panel navigation, thread list rendering and message selection. Exercise keyboard navigation and source refresh in wide and narrow layouts.
 
